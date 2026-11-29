@@ -20,8 +20,18 @@ from models import db, User, DoctorProfile, Appointment, Prescription, Review
 
 # Setup Flask application
 app = Flask(__name__)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///medcare.db'
-app.config['SECRET_KEY'] = 'medcare-secret-key-2024'
+
+database_url = os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL')
+if database_url:
+    if database_url.startswith('postgres://'):
+        database_url = database_url.replace('postgres://', 'postgresql://', 1)
+elif os.environ.get('VERCEL'):
+    database_url = 'sqlite:////tmp/medcare.db'
+else:
+    database_url = 'sqlite:///medcare.db'
+
+app.config['SQLALCHEMY_DATABASE_URI'] = database_url
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'medcare-secret-key-2024')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db.init_app(app)
