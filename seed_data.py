@@ -4,15 +4,15 @@ from datetime import datetime, date, timedelta
 import random
 from werkzeug.security import generate_password_hash
 
-from app import app
 from models import db, User, DoctorProfile, Appointment, Prescription, Review
 
 
-def seed():
-    with app.app_context():
-        # Clear existing tables and recreate
-        db.drop_all()
-        db.create_all()
+def populate_seed_data():
+    """Populate initial demo data if no doctors exist in the database yet."""
+    if DoctorProfile.query.first() is not None:
+        return False
+
+    with db.session.no_autoflush:
 
         today = date.today()
 
@@ -446,6 +446,15 @@ def seed():
 
         db.session.commit()
         print('Database seeded successfully!')
+        return True
+
+
+def seed():
+    from app import app
+    with app.app_context():
+        db.drop_all()
+        db.create_all()
+        populate_seed_data()
 
 
 if __name__ == '__main__':

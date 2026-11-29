@@ -61,6 +61,8 @@ def unauthorized():
 
 with app.app_context():
     db.create_all()
+    from seed_data import populate_seed_data
+    populate_seed_data()
 
 
 # Helper Decorators & Utilities
