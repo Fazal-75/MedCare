@@ -28,13 +28,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
+      - name: Install Gradle 8.7
+        run: |
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle-8.7-bin.zip
+          unzip -q /tmp/gradle-8.7-bin.zip -d /tmp
 
       - name: Build Debug APK
         working-directory: android_app
@@ -44,9 +45,9 @@ jobs:
         run: |
           TARGET_URL="${INPUT_APP_URL:-$VAR_APP_URL}"
           if [ -n "$TARGET_URL" ]; then
-            gradle assembleDebug -PAPP_URL="$TARGET_URL"
+            /tmp/gradle-8.7/bin/gradle assembleDebug --no-daemon -PAPP_URL="$TARGET_URL"
           else
-            gradle assembleDebug
+            /tmp/gradle-8.7/bin/gradle assembleDebug --no-daemon
           fi
 
       - name: Upload MedCare APK
