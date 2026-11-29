@@ -1,0 +1,5 @@
+<resources>
+    <color name="medcare_primary">#0F766E</color>
+    <color name="medcare_primary_dark">#115E59</color>
+    <color name="medcare_background">#FFFFFF</color>
+</resources>
