@@ -14,6 +14,7 @@ from flask_login import (
     current_user,
 )
 from werkzeug.security import generate_password_hash, check_password_hash
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from sqlalchemy import or_, func
 
 from models import db, User, DoctorProfile, Appointment, Prescription, Review
@@ -30,8 +31,10 @@ elif os.environ.get('VERCEL'):
 else:
     database_url = 'sqlite:///medcare.db'
 
+secret_key = (os.environ.get('SECRET_KEY') or '').strip() or 'medcare-secret-key-2024'
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'medcare-secret-key-2024')
+app.config['SECRET_KEY'] = secret_key
+app.secret_key = secret_key
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db.init_app(app)
@@ -110,6 +113,13 @@ def register():
     if current_user.is_authenticated:
         return redirect('/login')
     return render_template('register.html')
+
+
+@app.route('/forgot-password')
+def forgot_password():
+    if current_user.is_authenticated:
+        return redirect('/login')
+    return render_template('forgot_password.html')
 
 
 @app.route('/about')
@@ -273,6 +283,64 @@ def api_logout():
     try:
         logout_user()
         return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/forgot-password', methods=['POST'])
+def api_forgot_password():
+    try:
+        data = request.get_json() or {}
+        email = data.get('email', '').strip().lower()
+        if not email:
+            return jsonify({'error': 'Email address is required'}), 400
+
+        user = User.query.filter_by(email=email).first()
+        if not user:
+            return jsonify({'error': 'No account found with that email address'}), 404
+
+        serializer = URLSafeTimedSerializer(app.config['SECRET_KEY'])
+        reset_token = serializer.dumps(user.email, salt='password-reset')
+        return jsonify({
+            'success': True,
+            'reset_token': reset_token,
+            'message': 'Account verified. Please set your new password.'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/reset-password', methods=['POST'])
+def api_reset_password():
+    try:
+        data = request.get_json() or {}
+        token = data.get('token', '').strip()
+        new_password = data.get('new_password', '')
+
+        if not token or not new_password:
+            return jsonify({'error': 'Reset token and new password are required'}), 400
+
+        if len(new_password) < 6:
+            return jsonify({'error': 'Password must be at least 6 characters long'}), 400
+
+        serializer = URLSafeTimedSerializer(app.config['SECRET_KEY'])
+        try:
+            email = serializer.loads(token, salt='password-reset', max_age=900)
+        except SignatureExpired:
+            return jsonify({'error': 'Reset session expired. Please verify your email again.'}), 400
+        except BadSignature:
+            return jsonify({'error': 'Invalid reset token. Please try again.'}), 400
+
+        user = User.query.filter_by(email=email).first()
+        if not user:
+            return jsonify({'error': 'User account not found'}), 404
+
+        user.password_hash = generate_password_hash(new_password)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Password updated successfully'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
