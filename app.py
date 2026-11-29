@@ -4,7 +4,7 @@ import json
 import datetime
 from functools import wraps
 
-from flask import Flask, render_template, request, jsonify, redirect, url_for, abort
+from flask import Flask, render_template, request, jsonify, redirect, url_for, abort, session
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import (
     LoginManager,
@@ -18,6 +18,13 @@ from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from sqlalchemy import or_, func
 
 from models import db, User, DoctorProfile, Appointment, Prescription, Review
+from user_store import (
+    find_user_in_file,
+    upsert_user_in_file,
+    sync_db_to_file,
+    create_user_from_record,
+    sync_users_from_file_to_db,
+)
 
 # Setup Flask application
 app = Flask(__name__)
@@ -47,9 +54,31 @@ login_manager.login_view = 'login'
 
 @login_manager.user_loader
 def load_user(user_id):
-    if hasattr(db.session, 'get'):
-        return db.session.get(User, int(user_id))
-    return User.query.get(int(user_id))
+    user = db.session.get(User, int(user_id)) if hasattr(db.session, 'get') else User.query.get(int(user_id))
+    if user:
+        return user
+
+    snapshot = session.get('user_snapshot')
+    if snapshot and snapshot.get('email'):
+        email = snapshot['email'].strip().lower()
+        user = User.query.filter_by(email=email).first()
+        if user:
+            return user
+        file_record = find_user_in_file(email)
+        if file_record:
+            user = create_user_from_record(file_record, db, User, DoctorProfile)
+            db.session.commit()
+            return user
+        user = User(
+            name=snapshot.get('name', 'User'),
+            email=email,
+            role=snapshot.get('role', 'patient'),
+            phone=snapshot.get('phone', ''),
+        )
+        db.session.add(user)
+        db.session.commit()
+        return user
+    return None
 
 
 @login_manager.unauthorized_handler
@@ -63,6 +92,8 @@ with app.app_context():
     db.create_all()
     from seed_data import populate_seed_data
     populate_seed_data()
+    sync_users_from_file_to_db(db, User, DoctorProfile)
+    sync_db_to_file(User)
 
 
 # Helper Decorators & Utilities
@@ -198,10 +229,25 @@ def api_login():
             return jsonify({'error': 'Email and password required'}), 400
 
         user = User.query.filter_by(email=email).first()
+        file_record = find_user_in_file(email)
+
+        if not user and file_record:
+            if file_record.get('password_hash') and check_password_hash(file_record['password_hash'], password):
+                user = create_user_from_record(file_record, db, User, DoctorProfile)
+                db.session.commit()
+
         if not user or not user.password_hash or not check_password_hash(user.password_hash, password):
             return jsonify({'error': 'Invalid credentials'}), 401
 
+        upsert_user_in_file(user, user.doctor_profile)
         login_user(user)
+        session['user_snapshot'] = {
+            'id': user.id,
+            'name': user.name,
+            'email': user.email,
+            'role': user.role,
+            'phone': user.phone or '',
+        }
         return jsonify({
             'success': True,
             'user': {
@@ -228,7 +274,7 @@ def api_register():
         if not name or not email or not password:
             return jsonify({'error': 'Name, email, and password are required'}), 400
 
-        if User.query.filter_by(email=email).first():
+        if User.query.filter_by(email=email).first() or find_user_in_file(email):
             return jsonify({'error': 'Email already registered'}), 400
 
         user = User(
@@ -241,14 +287,18 @@ def api_register():
         db.session.add(user)
         db.session.flush()
 
+        profile = None
         if role == 'doctor':
+            raw_exp = data.get('experience_years') if data.get('experience_years') is not None else data.get('experience')
+            raw_fee = data.get('consultation_fee') if data.get('consultation_fee') is not None else data.get('fee')
+
             try:
-                experience_years = int(data.get('experience_years') or 0)
+                experience_years = int(raw_exp or 0)
             except (ValueError, TypeError):
                 experience_years = 0
 
             try:
-                consultation_fee = float(data.get('consultation_fee') or 0.0)
+                consultation_fee = float(raw_fee or 0.0)
             except (ValueError, TypeError):
                 consultation_fee = 0.0
 
@@ -264,10 +314,11 @@ def api_register():
             db.session.add(profile)
 
         db.session.commit()
-        login_user(user)
+        upsert_user_in_file(user, profile)
 
         return jsonify({
             'success': True,
+            'message': 'Registration successful! Please login.',
             'user': {
                 'id': user.id,
                 'name': user.name,
@@ -284,6 +335,7 @@ def api_register():
 def api_logout():
     try:
         logout_user()
+        session.pop('user_snapshot', None)
         return jsonify({'success': True})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -298,6 +350,11 @@ def api_forgot_password():
             return jsonify({'error': 'Email address is required'}), 400
 
         user = User.query.filter_by(email=email).first()
+        if not user:
+            file_record = find_user_in_file(email)
+            if file_record:
+                user = create_user_from_record(file_record, db, User, DoctorProfile)
+                db.session.commit()
         if not user:
             return jsonify({'error': 'No account found with that email address'}), 404
 
@@ -339,6 +396,7 @@ def api_reset_password():
 
         user.password_hash = generate_password_hash(new_password)
         db.session.commit()
+        upsert_user_in_file(user, user.doctor_profile)
         return jsonify({'success': True, 'message': 'Password updated successfully'})
     except Exception as e:
         db.session.rollback()
@@ -363,6 +421,7 @@ def api_me():
 @app.route('/api/doctors', methods=['GET'])
 def api_get_doctors():
     try:
+        sync_users_from_file_to_db(db, User, DoctorProfile)
         search = request.args.get('search', '').strip()
         specialty = request.args.get('specialty', '').strip()
         location = request.args.get('location', '').strip()

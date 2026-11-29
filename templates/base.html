@@ -15,7 +15,10 @@
 <body>
     <nav class="navbar">
         <div class="nav-container">
-            <a href="/" class="nav-logo">🏥 MedCare</a>
+            <a href="/" class="nav-logo">
+                <svg class="inline-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v12"/><path d="M6 12h12"/><rect width="20" height="20" x="2" y="2" rx="4"/></svg>
+                MedCare
+            </a>
             <div class="nav-links" id="navLinks">
                 <a href="/" class="nav-link">Home</a>
                 <a href="/about" class="nav-link">About</a>
@@ -31,7 +34,10 @@
                     {% elif current_user.role == 'admin' %}
                         <a href="/admin/dashboard" class="nav-link">Dashboard</a>
                     {% endif %}
-                    <span class="nav-user">👤 {{ current_user.name }}</span>
+                    <span class="nav-user">
+                        <svg class="inline-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        {{ current_user.name }}
+                    </span>
                     <a href="#" onclick="event.preventDefault(); logout()" class="btn btn-outline btn-sm">Logout</a>
                 {% else %}
                     <a href="/login" class="btn btn-primary btn-sm">Login</a>

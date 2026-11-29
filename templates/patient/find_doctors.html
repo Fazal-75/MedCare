@@ -183,11 +183,11 @@ function FindDoctors() {
                                         <span> &nbsp;|&nbsp; </span>
                                         <span>₹{doc.fee || doc.consultation_fee || '500'}</span>
                                         <span> &nbsp;|&nbsp; </span>
-                                        <span>📍{doc.location || 'Clinic'}</span>
+                                        <span>{doc.location || 'Clinic'}</span>
                                     </div>
 
                                     <div className="doctor-rating mb-2" style={{ fontSize: '0.9rem', color: '#f59e0b', fontWeight: 500 }}>
-                                        ⭐ {rating} <span style={{ color: '#6b7280', fontWeight: 400 }}>({reviews} reviews)</span>
+                                        &#9733; {rating} <span style={{ color: '#6b7280', fontWeight: 400 }}>({reviews} reviews)</span>
                                     </div>
 
                                     <button

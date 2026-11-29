@@ -120,7 +120,7 @@ function DoctorSchedule() {
                     onClick={handleSave}
                     disabled={saving}
                 >
-                    {saving ? 'Saving...' : '💾 Save Schedule'}
+                    {saving ? 'Saving...' : 'Save Schedule'}
                 </button>
             </div>
 
@@ -213,7 +213,9 @@ function DoctorSchedule() {
             {/* Note Card */}
             <div className="card mb-2">
                 <div className="card-body flex" style={{ gap: '1.25rem', alignItems: 'center' }}>
-                    <div style={{ fontSize: '2.4rem', flexShrink: 0 }}>ℹ️</div>
+                    <div style={{ color: 'var(--accent)', flexShrink: 0 }}>
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg>
+                    </div>
                     <div>
                         <h4 style={{ margin: '0 0 0.35rem 0', color: 'var(--text-heading, #e2e8f0)', fontSize: '1.1rem' }}>
                             Schedule Booking Policy

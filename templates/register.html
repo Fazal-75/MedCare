@@ -86,7 +86,7 @@
                             onchange="toggleDoctorFields()"
                         >
                         <label for="role-patient" class="radio-label">
-                            <span>👤 Patient</span>
+                            <span>Patient</span>
                         </label>
                     </div>
                     <div class="radio-card">
@@ -98,7 +98,7 @@
                             onchange="toggleDoctorFields()"
                         >
                         <label for="role-doctor" class="radio-label">
-                            <span>🩺 Doctor</span>
+                            <span>Doctor</span>
                         </label>
                     </div>
                 </div>
@@ -113,14 +113,14 @@
                     <label for="specialty" class="form-label required">Specialty</label>
                     <select id="specialty" name="specialty" class="form-select">
                         <option value="" disabled selected>Select Medical Specialty</option>
-                        <option value="Cardiology">❤️ Cardiology</option>
-                        <option value="Dermatology">🧴 Dermatology</option>
-                        <option value="Orthopedics">🦴 Orthopedics</option>
-                        <option value="Neurology">🧠 Neurology</option>
-                        <option value="Pediatrics">👶 Pediatrics</option>
-                        <option value="General Medicine">🩺 General Medicine</option>
-                        <option value="ENT">👂 ENT</option>
-                        <option value="Ophthalmology">👁️ Ophthalmology</option>
+                        <option value="Cardiology">Cardiology</option>
+                        <option value="Dermatology">Dermatology</option>
+                        <option value="Orthopedics">Orthopedics</option>
+                        <option value="Neurology">Neurology</option>
+                        <option value="Pediatrics">Pediatrics</option>
+                        <option value="General Medicine">General Medicine</option>
+                        <option value="ENT">ENT</option>
+                        <option value="Ophthalmology">Ophthalmology</option>
                     </select>
                 </div>
 
@@ -278,15 +278,9 @@ async function handleRegister() {
         });
         const data = await res.json();
         if (data.success) {
-            showToast('Registration successful! Redirecting...', 'success');
+            showToast(data.message || 'Registration successful! Please login.', 'success');
             setTimeout(() => {
-                if (data.user && data.user.role === 'admin') {
-                    window.location.href = '/admin/dashboard';
-                } else if (data.user && data.user.role === 'doctor') {
-                    window.location.href = '/doctor/dashboard';
-                } else {
-                    window.location.href = '/patient/dashboard';
-                }
+                window.location.href = '/login';
             }, 600);
         } else {
             showToast(data.error || 'Registration failed', 'error');
