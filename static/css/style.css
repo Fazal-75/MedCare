@@ -1527,9 +1527,21 @@ tr:hover td {
 }
 
 .feature-icon {
-  font-size: 2.5rem;
-  margin-bottom: 16px;
-  display: inline-block;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: 14px;
+  background: rgba(91, 141, 239, 0.12);
+  border: 1px solid rgba(91, 141, 239, 0.25);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inline-icon {
+  vertical-align: middle;
+  margin-right: 6px;
 }
 
 .feature-title {
@@ -1627,9 +1639,22 @@ tr:hover td {
 }
 
 .specialty-icon {
-  font-size: 2.2rem;
-  margin-bottom: 8px;
-  display: inline-block;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+  background: rgba(91, 141, 239, 0.1);
+  border: 1px solid rgba(91, 141, 239, 0.22);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.specialty-card:hover .specialty-icon {
+  background: rgba(91, 141, 239, 0.2);
+  border-color: var(--accent);
 }
 
 .specialty-name {
