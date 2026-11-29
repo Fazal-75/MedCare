@@ -1,0 +1,390 @@
+{% extends 'base.html' %}
+{% block title %}My Appointments - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+function MyAppointments() {
+    const [appointments, setAppointments] = useState([]);
+    const [activeTab, setActiveTab] = useState('upcoming');
+    const [loading, setLoading] = useState(true);
+    const [showReviewModal, setShowReviewModal] = useState(false);
+    const [selectedAppointment, setSelectedAppointment] = useState(null);
+    const [reviewRating, setReviewRating] = useState(0);
+    const [reviewComment, setReviewComment] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+
+    const safeFormatDate = (dateStr) => {
+        if (!dateStr) return '';
+        return typeof formatDate === 'function' ? formatDate(dateStr) : dateStr;
+    };
+
+    const fetchAppointments = () => {
+        setLoading(true);
+        fetch('/api/my-appointments')
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error('Failed to load appointments');
+                }
+                return res.json();
+            })
+            .then(data => {
+                setAppointments(Array.isArray(data) ? data : []);
+                setLoading(false);
+            })
+            .catch(err => {
+                console.error('Error fetching appointments:', err);
+                if (typeof showToast === 'function') {
+                    showToast('Could not load appointments', 'error');
+                }
+                setLoading(false);
+            });
+    };
+
+    useEffect(() => {
+        fetchAppointments();
+    }, []);
+
+    const upcomingAppointments = appointments.filter(a => a.status === 'pending' || a.status === 'confirmed');
+    const completedAppointments = appointments.filter(a => a.status === 'completed');
+    const cancelledAppointments = appointments.filter(a => a.status === 'cancelled');
+
+    let filtered = [];
+    if (activeTab === 'upcoming') {
+        filtered = upcomingAppointments;
+    } else if (activeTab === 'completed') {
+        filtered = completedAppointments;
+    } else if (activeTab === 'cancelled') {
+        filtered = cancelledAppointments;
+    }
+
+    const handleCancel = (id) => {
+        if (!confirm('Are you sure you want to cancel this appointment?')) {
+            return;
+        }
+
+        fetch(`/api/appointments/${id}/cancel`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+            .then(res => {
+                if (!res.ok) {
+                    return res.json().then(errData => {
+                        throw new Error(errData.message || 'Failed to cancel appointment');
+                    });
+                }
+                return res.json();
+            })
+            .then(() => {
+                if (typeof showToast === 'function') {
+                    showToast('Appointment cancelled successfully', 'success');
+                }
+                setAppointments(prev =>
+                    prev.map(item => (item.id === id ? { ...item, status: 'cancelled' } : item))
+                );
+            })
+            .catch(err => {
+                console.error('Error cancelling appointment:', err);
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Could not cancel appointment', 'error');
+                }
+            });
+    };
+
+    const openReviewModal = (apt) => {
+        setSelectedAppointment(apt);
+        setReviewRating(0);
+        setReviewComment('');
+        setShowReviewModal(true);
+    };
+
+    const handleReview = () => {
+        if (reviewRating === 0 || !selectedAppointment) {
+            return;
+        }
+
+        setSubmitting(true);
+        fetch('/api/reviews', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                appointment_id: selectedAppointment.id,
+                rating: reviewRating,
+                comment: reviewComment.trim()
+            })
+        })
+            .then(res => {
+                if (!res.ok) {
+                    return res.json().then(errData => {
+                        throw new Error(errData.message || 'Failed to submit review');
+                    });
+                }
+                return res.json();
+            })
+            .then(() => {
+                if (typeof showToast === 'function') {
+                    showToast('Review submitted successfully!', 'success');
+                }
+                setShowReviewModal(false);
+                setSubmitting(false);
+                // Mark reviewed locally or refetch
+                setAppointments(prev =>
+                    prev.map(item =>
+                        item.id === selectedAppointment.id
+                            ? { ...item, has_review: true, reviewed: true }
+                            : item
+                    )
+                );
+                fetchAppointments();
+            })
+            .catch(err => {
+                console.error('Error submitting review:', err);
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Failed to submit review', 'error');
+                }
+                setSubmitting(false);
+            });
+    };
+
+    return (
+        <div className="fade-in">
+            <div className="page-header">
+                <h1 className="page-title">My Appointments</h1>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="tabs flex mb-2" style={{ gap: '0.5rem' }}>
+                <button
+                    type="button"
+                    className={`tab ${activeTab === 'upcoming' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('upcoming')}
+                >
+                    Upcoming <span className="badge badge-pending">{upcomingAppointments.length}</span>
+                </button>
+                <button
+                    type="button"
+                    className={`tab ${activeTab === 'completed' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('completed')}
+                >
+                    Completed <span className="badge badge-completed">{completedAppointments.length}</span>
+                </button>
+                <button
+                    type="button"
+                    className={`tab ${activeTab === 'cancelled' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('cancelled')}
+                >
+                    Cancelled <span className="badge badge-cancelled">{cancelledAppointments.length}</span>
+                </button>
+            </div>
+
+            {/* Content List */}
+            {loading ? (
+                <div className="loading-spinner">
+                    <div className="spinner"></div>
+                </div>
+            ) : filtered.length === 0 ? (
+                <div className="empty-state">
+                    {activeTab === 'upcoming' && 'No upcoming appointments found.'}
+                    {activeTab === 'completed' && 'No completed appointments yet.'}
+                    {activeTab === 'cancelled' && 'No cancelled appointments.'}
+                </div>
+            ) : (
+                <div>
+                    {filtered.map(apt => {
+                        const doctorName = apt.doctor_name || (apt.doctor && apt.doctor.name) || 'Doctor';
+                        const specialty = apt.doctor_specialty || (apt.doctor && apt.doctor.specialty) || 'General';
+                        const formattedDate = safeFormatDate(apt.date);
+                        const timeSlot = apt.time_slot || apt.time || 'N/A';
+                        const hasReview = apt.has_review || apt.reviewed || apt.review;
+
+                        return (
+                            <div key={apt.id} className="card appointment-card mb-2">
+                                <div className="card-body">
+                                    <div className="appointment-header flex flex-between flex-center">
+                                        <div>
+                                            <strong style={{ fontSize: '1.1rem' }}>{doctorName}</strong>
+                                            <span style={{ color: '#6b7280', marginLeft: '0.5rem' }}>
+                                                ({specialty})
+                                            </span>
+                                        </div>
+                                        <span className={`badge badge-${apt.status}`}>
+                                            {apt.status ? apt.status.charAt(0).toUpperCase() + apt.status.slice(1) : 'Status'}
+                                        </span>
+                                    </div>
+
+                                    <div className="appointment-details mt-1">
+                                        <p style={{ margin: '0.3rem 0' }}>
+                                            📅 <strong>Date:</strong> {formattedDate} &nbsp;|&nbsp; ⏰ <strong>Time:</strong> {timeSlot}
+                                        </p>
+                                        {apt.reason && (
+                                            <p style={{ margin: '0.3rem 0' }}>
+                                                <strong>Reason:</strong> {apt.reason}
+                                            </p>
+                                        )}
+                                        {apt.notes && (
+                                            <p style={{ margin: '0.3rem 0', color: '#4b5563' }}>
+                                                <strong>Doctor Notes:</strong> {apt.notes}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Prescription Section */}
+                                    {apt.prescription && (
+                                        <div className="prescription-card mt-2" style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
+                                            <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', color: '#1f2937' }}>Prescription</h4>
+                                            {apt.prescription.diagnosis && (
+                                                <p style={{ margin: '0.25rem 0' }}>
+                                                    <strong>Diagnosis:</strong> {apt.prescription.diagnosis}
+                                                </p>
+                                            )}
+                                            {apt.prescription.medications && (
+                                                <p style={{ margin: '0.25rem 0' }}>
+                                                    <strong>Medications:</strong> {apt.prescription.medications}
+                                                </p>
+                                            )}
+                                            {apt.prescription.instructions && (
+                                                <p style={{ margin: '0.25rem 0' }}>
+                                                    <strong>Instructions:</strong> {apt.prescription.instructions}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Actions */}
+                                    <div className="mt-2 flex" style={{ gap: '0.5rem', justifyContent: 'flex-end' }}>
+                                        {(apt.status === 'pending' || apt.status === 'confirmed') && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-danger btn-sm"
+                                                onClick={() => handleCancel(apt.id)}
+                                            >
+                                                Cancel Appointment
+                                            </button>
+                                        )}
+                                        {apt.status === 'completed' && !hasReview && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline btn-sm"
+                                                onClick={() => openReviewModal(apt)}
+                                            >
+                                                Write Review
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            {/* Review Modal */}
+            {showReviewModal && selectedAppointment && (
+                <div
+                    className="modal-overlay"
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000
+                    }}
+                    onClick={() => setShowReviewModal(false)}
+                >
+                    <div
+                        className="modal card"
+                        style={{ width: '90%', maxWidth: '500px', backgroundColor: '#ffffff', borderRadius: '8px' }}
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="modal-header card-header flex flex-between flex-center">
+                            <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Write Review</h3>
+                            <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => setShowReviewModal(false)}
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <div className="modal-body card-body">
+                            <p style={{ margin: '0 0 1rem 0' }}>
+                                <strong>Doctor:</strong> {selectedAppointment.doctor_name || (selectedAppointment.doctor && selectedAppointment.doctor.name) || 'Doctor'}
+                            </p>
+                            <div className="form-group mb-2">
+                                <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                                    Rating
+                                </label>
+                                <div className="rating-stars flex" style={{ gap: '0.35rem', fontSize: '1.75rem', cursor: 'pointer' }}>
+                                    {[1, 2, 3, 4, 5].map(star => (
+                                        <span
+                                            key={star}
+                                            className={`star ${star <= reviewRating ? 'filled' : ''}`}
+                                            style={{
+                                                color: star <= reviewRating ? '#f59e0b' : '#d1d5db',
+                                                userSelect: 'none'
+                                            }}
+                                            onClick={() => setReviewRating(star)}
+                                        >
+                                            ★
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="form-group">
+                                <label className="form-label" htmlFor="reviewCommentInput" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                                    Comment
+                                </label>
+                                <textarea
+                                    id="reviewCommentInput"
+                                    className="form-textarea form-input w-100"
+                                    rows="4"
+                                    placeholder="Share your experience with the doctor..."
+                                    value={reviewComment}
+                                    onChange={e => setReviewComment(e.target.value)}
+                                />
+                            </div>
+                        </div>
+                        <div className="modal-footer card-header flex flex-between flex-center">
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={() => setShowReviewModal(false)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={reviewRating === 0 || submitting}
+                                onClick={handleReview}
+                            >
+                                {submitting ? 'Submitting...' : 'Submit Review'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<MyAppointments />);
+{% endraw %}
+</script>
+{% endblock %}

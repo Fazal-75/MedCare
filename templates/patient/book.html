@@ -1,0 +1,357 @@
+{% extends 'base.html' %}
+{% block title %}Book Appointment - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root" data-doctor-id="{{ doctor_id }}"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+function BookAppointment() {
+    const rootElement = document.getElementById('react-root');
+    const doctorId = rootElement && rootElement.dataset && rootElement.dataset.doctorId
+        ? parseInt(rootElement.dataset.doctorId, 10)
+        : null;
+
+    const [doctor, setDoctor] = useState(null);
+    const [availableSlots, setAvailableSlots] = useState({});
+    const [selectedDate, setSelectedDate] = useState('');
+    const [selectedSlot, setSelectedSlot] = useState('');
+    const [reason, setReason] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [success, setSuccess] = useState(false);
+
+    const safeGetInitials = (name) => {
+        if (typeof getInitials === 'function') return getInitials(name);
+        if (!name) return 'DR';
+        return name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+    };
+
+    const safeGetAvatarColor = (name) => {
+        if (typeof getAvatarColor === 'function') return getAvatarColor(name);
+        const colors = ['#2563eb', '#7c3aed', '#059669', '#d97706', '#dc2626', '#0891b2', '#4f46e5'];
+        let hash = 0;
+        for (let i = 0; i < (name || '').length; i++) {
+            hash = name.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        return colors[Math.abs(hash) % colors.length];
+    };
+
+    const parseDateDisplay = (dateStr) => {
+        if (!dateStr) return { dayName: '', dateNumber: '' };
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) {
+            return { dayName: '', dateNumber: dateStr };
+        }
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        return {
+            dayName: days[d.getDay()],
+            dateNumber: d.getDate()
+        };
+    };
+
+    useEffect(() => {
+        if (!doctorId) {
+            setLoading(false);
+            if (typeof showToast === 'function') {
+                showToast('Invalid Doctor ID', 'error');
+            }
+            return;
+        }
+
+        fetch(`/api/doctors/${doctorId}`)
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error('Failed to load doctor details');
+                }
+                return res.json();
+            })
+            .then(data => {
+                setDoctor(data);
+                const slots = data.available_slots || data.availableSlots || {};
+                setAvailableSlots(slots);
+                // Preselect first date if available
+                const dates = Object.keys(slots);
+                if (dates.length > 0) {
+                    setSelectedDate(dates[0]);
+                }
+                setLoading(false);
+            })
+            .catch(err => {
+                console.error('Error fetching doctor:', err);
+                if (typeof showToast === 'function') {
+                    showToast('Could not load doctor details', 'error');
+                }
+                setLoading(false);
+            });
+    }, [doctorId]);
+
+    const handleConfirmBooking = () => {
+        if (!selectedDate || !selectedSlot || !reason.trim() || submitting) {
+            return;
+        }
+
+        setSubmitting(true);
+        fetch('/api/appointments', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                doctor_id: doctorId,
+                date: selectedDate,
+                time_slot: selectedSlot,
+                reason: reason.trim()
+            })
+        })
+            .then(res => {
+                if (!res.ok) {
+                    return res.json().then(errData => {
+                        throw new Error(errData.message || 'Booking request failed');
+                    });
+                }
+                return res.json();
+            })
+            .then(data => {
+                setSuccess(true);
+                if (typeof showToast === 'function') {
+                    showToast('Appointment booked successfully!', 'success');
+                }
+                setTimeout(() => {
+                    window.location.href = '/patient/appointments';
+                }, 2000);
+            })
+            .catch(err => {
+                console.error('Booking error:', err);
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Failed to book appointment', 'error');
+                }
+                setSubmitting(false);
+            });
+    };
+
+    if (loading) {
+        return (
+            <div className="fade-in">
+                <div className="page-header">
+                    <h1 className="page-title">Book Appointment</h1>
+                </div>
+                <div className="loading-spinner">
+                    <div className="spinner"></div>
+                </div>
+            </div>
+        );
+    }
+
+    if (!doctor) {
+        return (
+            <div className="fade-in">
+                <div className="page-header">
+                    <h1 className="page-title">Book Appointment</h1>
+                </div>
+                <div className="card mb-2">
+                    <div className="card-body">
+                        <div className="empty-state">Doctor information not found.</div>
+                        <div className="text-center mt-2">
+                            <button
+                                className="btn btn-primary"
+                                onClick={() => { window.location.href = '/patient/find-doctors'; }}
+                            >
+                                Back to Doctor List
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    const availableDateKeys = Object.keys(availableSlots || {});
+    const currentSlots = selectedDate && availableSlots[selectedDate] ? availableSlots[selectedDate] : [];
+
+    return (
+        <div className="fade-in">
+            <div className="page-header">
+                <h1 className="page-title">Book Appointment</h1>
+            </div>
+
+            {/* Success Alert */}
+            {success && (
+                <div className="alert alert-success mb-2">
+                    Appointment booked successfully! Redirecting...
+                </div>
+            )}
+
+            {/* Doctor Information Card */}
+            <div className="card mb-2 doctor-card">
+                <div className="card-body">
+                    <div className="flex flex-center" style={{ gap: '1.25rem' }}>
+                        <div
+                            className="doctor-avatar"
+                            style={{
+                                backgroundColor: safeGetAvatarColor(doctor.name),
+                                color: '#ffffff',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontWeight: 600,
+                                fontSize: '1.5rem',
+                                width: '64px',
+                                height: '64px',
+                                borderRadius: '50%',
+                                flexShrink: 0
+                            }}
+                        >
+                            {safeGetInitials(doctor.name)}
+                        </div>
+                        <div className="doctor-info" style={{ flex: 1, minWidth: 0 }}>
+                            <h2 className="doctor-name" style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem' }}>
+                                {doctor.name}
+                            </h2>
+                            <div className="doctor-specialty" style={{ fontWeight: 500, color: '#2563eb' }}>
+                                {doctor.specialty}
+                            </div>
+                            {doctor.qualification && (
+                                <div className="text-secondary" style={{ fontSize: '0.9rem', marginTop: '0.2rem' }}>
+                                    {doctor.qualification}
+                                </div>
+                            )}
+                            <div className="doctor-meta mt-1" style={{ fontSize: '0.9rem', color: '#4b5563' }}>
+                                <span>{doctor.experience ? `${doctor.experience} yrs exp` : 'Experienced'}</span>
+                                <span> &nbsp;|&nbsp; </span>
+                                <span>₹{doctor.fee || doctor.consultation_fee || '500'} fee</span>
+                                <span> &nbsp;|&nbsp; </span>
+                                <span>⭐ {doctor.rating !== undefined ? doctor.rating : '4.8'} ({doctor.total_reviews || 0} reviews)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Select Date Card */}
+            <div className="card mb-2">
+                <div className="card-header">
+                    <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>Select Date</h2>
+                </div>
+                <div className="card-body">
+                    {availableDateKeys.length === 0 ? (
+                        <div className="empty-state">No dates available for this doctor.</div>
+                    ) : (
+                        <div className="date-cards flex" style={{ gap: '0.75rem', flexWrap: 'wrap' }}>
+                            {availableDateKeys.map(dateKey => {
+                                const { dayName, dateNumber } = parseDateDisplay(dateKey);
+                                const isSelected = selectedDate === dateKey;
+                                return (
+                                    <div
+                                        key={dateKey}
+                                        className={`date-card ${isSelected ? 'selected' : ''}`}
+                                        style={{
+                                            cursor: 'pointer',
+                                            padding: '0.75rem 1.25rem',
+                                            borderRadius: '8px',
+                                            border: isSelected ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                                            backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
+                                            textAlign: 'center',
+                                            minWidth: '80px',
+                                            transition: 'all 0.2s ease'
+                                        }}
+                                        onClick={() => {
+                                            setSelectedDate(dateKey);
+                                            setSelectedSlot('');
+                                        }}
+                                    >
+                                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: isSelected ? '#2563eb' : '#6b7280' }}>
+                                            {dayName}
+                                        </div>
+                                        <div style={{ fontSize: '1.3rem', fontWeight: 700, color: isSelected ? '#1e40af' : '#111827' }}>
+                                            {dateNumber}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Select Time Slot Card (only if date is selected) */}
+            {selectedDate && (
+                <div className="card mb-2">
+                    <div className="card-header">
+                        <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>Select Time Slot</h2>
+                    </div>
+                    <div className="card-body">
+                        {currentSlots.length === 0 ? (
+                            <div className="empty-state">No time slots available for {selectedDate}.</div>
+                        ) : (
+                            <div className="time-slots-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.75rem' }}>
+                                {currentSlots.map(slot => {
+                                    const isSelected = selectedSlot === slot;
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={slot}
+                                            className={`time-slot btn ${isSelected ? 'selected btn-primary' : 'btn-outline'}`}
+                                            onClick={() => setSelectedSlot(slot)}
+                                            style={{
+                                                padding: '0.6rem 0.5rem',
+                                                fontSize: '0.9rem',
+                                                fontWeight: 500
+                                            }}
+                                        >
+                                            {slot}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Appointment Details Card */}
+            <div className="card mb-2">
+                <div className="card-header">
+                    <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>Appointment Details</h2>
+                </div>
+                <div className="card-body">
+                    <div className="form-group">
+                        <label className="form-label" htmlFor="reasonInput">
+                            Reason for Visit / Symptoms
+                        </label>
+                        <textarea
+                            id="reasonInput"
+                            className="form-textarea form-input w-100"
+                            rows="4"
+                            placeholder="Describe your symptoms or reason for the appointment..."
+                            value={reason}
+                            onChange={e => setReason(e.target.value)}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* Action Button */}
+            <div className="mb-2">
+                <button
+                    className="btn btn-primary"
+                    style={{ minWidth: '200px' }}
+                    disabled={!selectedDate || !selectedSlot || !reason.trim() || submitting}
+                    onClick={handleConfirmBooking}
+                >
+                    {submitting ? 'Confirming...' : 'Confirm Booking'}
+                </button>
+            </div>
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<BookAppointment />);
+{% endraw %}
+</script>
+{% endblock %}

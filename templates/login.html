@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Login - MedCare{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <!-- Left Auth Form Side -->
+    <div class="auth-form">
+        <h1 class="auth-title">Welcome Back</h1>
+        <p class="auth-subtitle">Login to your account to manage appointments</p>
+
+        <form id="loginForm" onsubmit="event.preventDefault(); handleLogin();">
+            <div class="form-group">
+                <label for="email" class="form-label required">Email Address</label>
+                <input 
+                    type="email" 
+                    id="email" 
+                    name="email" 
+                    class="form-input" 
+                    placeholder="name@example.com" 
+                    required 
+                    autocomplete="email"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="password" class="form-label required">Password</label>
+                <input 
+                    type="password" 
+                    id="password" 
+                    name="password" 
+                    class="form-input" 
+                    placeholder="Enter your password" 
+                    required 
+                    autocomplete="current-password"
+                >
+            </div>
+
+            <button type="button" id="loginBtn" onclick="handleLogin()" class="btn btn-primary w-100">
+                Login
+            </button>
+        </form>
+
+        <p class="auth-link">
+            Don't have an account? <a href="/register">Register</a>
+        </p>
+
+        <div class="demo-credentials">
+            <h4>Demo Credentials</h4>
+            <p><strong>Admin:</strong> admin@medcare.com / admin123</p>
+            <p><strong>Doctor:</strong> doctor@medcare.com / doctor123</p>
+            <p><strong>Patient:</strong> patient@medcare.com / patient123</p>
+        </div>
+    </div>
+
+    <!-- Right Side Info Banner -->
+    <div class="auth-side">
+        <h2>🏥 MedCare</h2>
+        <p>Your trusted healthcare companion. Book appointments with top doctors across multiple specialties.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function handleLogin() {
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const email = emailInput ? emailInput.value.trim() : '';
+    const password = passwordInput ? passwordInput.value : '';
+
+    if (!email || !password) {
+        showToast('Please fill all fields', 'error');
+        return;
+    }
+
+    const loginBtn = document.getElementById('loginBtn');
+    if (loginBtn) {
+        loginBtn.disabled = true;
+        loginBtn.textContent = 'Logging in...';
+    }
+
+    try {
+        const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Login successful!', 'success');
+            setTimeout(() => {
+                if (data.user && data.user.role === 'admin') {
+                    window.location.href = '/admin/dashboard';
+                } else if (data.user && data.user.role === 'doctor') {
+                    window.location.href = '/doctor/dashboard';
+                } else {
+                    window.location.href = '/patient/dashboard';
+                }
+            }, 500);
+        } else {
+            showToast(data.error || 'Login failed', 'error');
+            if (loginBtn) {
+                loginBtn.disabled = false;
+                loginBtn.textContent = 'Login';
+            }
+        }
+    } catch (e) {
+        showToast('Something went wrong. Please check your connection.', 'error');
+        if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.textContent = 'Login';
+        }
+    }
+}
+
+// Enter key listeners on inputs
+document.addEventListener('DOMContentLoaded', () => {
+    const inputs = [document.getElementById('email'), document.getElementById('password')];
+    inputs.forEach(input => {
+        if (input) {
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleLogin();
+                }
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

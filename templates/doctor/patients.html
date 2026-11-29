@@ -1,0 +1,332 @@
+{% extends 'base.html' %}
+{% block title %}My Patients - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+const toast = (msg, type = 'info') => {
+    if (typeof showToast === 'function') {
+        showToast(msg, type);
+    } else {
+        console.log(`[Toast ${type}]: ${msg}`);
+    }
+};
+
+const initials = (name) => {
+    if (typeof getInitials === 'function') return getInitials(name);
+    if (!name) return '??';
+    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+};
+
+const avatarColor = (name) => {
+    if (typeof getAvatarColor === 'function') return getAvatarColor(name);
+    const colors = ['#0d9488', '#0284c7', '#6366f1', '#8b5cf6', '#ec4899', '#f59e0b'];
+    let hash = 0;
+    for (let i = 0; i < (name || '').length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
+};
+
+const formatDt = (dateStr) => {
+    if (typeof formatDate === 'function') return formatDate(dateStr);
+    if (!dateStr) return '';
+    try {
+        const d = new Date(dateStr);
+        return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch (e) {
+        return dateStr;
+    }
+};
+
+function DoctorPatients() {
+    const [patients, setPatients] = useState([]);
+    const [search, setSearch] = useState('');
+    const [expandedId, setExpandedId] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchPatients = async () => {
+            try {
+                const [patientsRes, apptsRes] = await Promise.all([
+                    fetch('/api/doctor/patients'),
+                    fetch('/api/doctor/appointments').catch(() => null)
+                ]);
+
+                if (!patientsRes.ok) {
+                    throw new Error(`Failed to load patient records (${patientsRes.status})`);
+                }
+                const data = await patientsRes.json();
+                const rawPatients = Array.isArray(data) ? data : (data.patients || []);
+
+                let allAppointments = [];
+                if (apptsRes && apptsRes.ok) {
+                    allAppointments = await apptsRes.json().catch(() => []);
+                }
+
+                const normalized = rawPatients.map((p) => {
+                    const pid = p.id || p.patient_id;
+                    const patientAppts = (Array.isArray(p.appointments) && p.appointments.length > 0)
+                        ? p.appointments
+                        : allAppointments.filter((a) => (a.patient_id === pid || a.patient_name === p.name));
+                    return {
+                        ...p,
+                        id: pid,
+                        patient_id: pid,
+                        visit_count: p.visit_count ?? patientAppts.length,
+                        last_visit_date: p.last_visit_date || p.last_visit,
+                        appointments: patientAppts
+                    };
+                });
+
+                setPatients(normalized);
+            } catch (err) {
+                console.error('Patients fetch error:', err);
+                toast(err.message || 'Error loading patients', 'error');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchPatients();
+    }, []);
+
+    const toggleExpand = (id) => {
+        setExpandedId((prev) => (prev === id ? null : id));
+    };
+
+    const filtered = patients.filter((patient) => {
+        const nameMatch = (patient.name || '').toLowerCase().includes(search.toLowerCase());
+        const phoneMatch = (patient.phone || '').toLowerCase().includes(search.toLowerCase());
+        return nameMatch || phoneMatch;
+    });
+
+    if (loading) {
+        return (
+            <div className="loading-spinner text-center" style={{ padding: '4rem 1rem' }}>
+                <div className="spinner"></div>
+                <p className="mt-1 text-secondary">Loading patient records...</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="doctor-patients-view fade-in">
+            {/* Page Header */}
+            <div className="page-header flex flex-between" style={{ alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+                <div>
+                    <h1 className="page-title">My Patients</h1>
+                    <p className="text-secondary" style={{ margin: '0.25rem 0 0' }}>
+                        Browse your patient directory, medical histories, and prescribed treatments.
+                    </p>
+                </div>
+                <span className="badge badge-confirmed">
+                    {patients.length} Registered Patient{patients.length === 1 ? '' : 's'}
+                </span>
+            </div>
+
+            {/* Search Bar */}
+            <div className="search-bar mb-2">
+                <input
+                    type="text"
+                    className="search-input w-100"
+                    placeholder="Search patients by name or phone..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                />
+            </div>
+
+            {/* Patients List or Empty State */}
+            {filtered.length === 0 ? (
+                <div className="card mb-2">
+                    <div className="card-body empty-state text-center" style={{ padding: '3rem 1rem' }}>
+                        <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔍</div>
+                        <p style={{ margin: 0 }}>No patients found matching your search</p>
+                    </div>
+                </div>
+            ) : (
+                <div className="patients-list">
+                    {filtered.map((patient) => {
+                        const isExpanded = expandedId === patient.id;
+                        const appointments = Array.isArray(patient.appointments) ? patient.appointments : [];
+                        const visitCount = patient.visit_count ?? appointments.length;
+                        const lastVisit = patient.last_visit_date || (appointments.length > 0 ? appointments[0].date : null);
+
+                        return (
+                            <div className="card mb-2 fade-in" key={patient.id} style={{ overflow: 'hidden' }}>
+                                {/* Main Clickable Row */}
+                                <div
+                                    className="card-body"
+                                    onClick={() => toggleExpand(patient.id)}
+                                    style={{
+                                        cursor: 'pointer',
+                                        backgroundColor: isExpanded ? 'rgba(255, 255, 255, 0.03)' : 'transparent',
+                                        transition: 'background-color 0.2s'
+                                    }}
+                                >
+                                    <div className="flex flex-between" style={{ alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                                        {/* Avatar & Patient Info */}
+                                        <div className="flex flex-center" style={{ gap: '1rem' }}>
+                                            <div
+                                                className="doctor-avatar"
+                                                style={{
+                                                    backgroundColor: avatarColor(patient.name),
+                                                    width: '50px',
+                                                    height: '50px',
+                                                    fontSize: '1.15rem',
+                                                    flexShrink: 0
+                                                }}
+                                            >
+                                                {initials(patient.name)}
+                                            </div>
+                                            <div>
+                                                <div style={{ fontSize: '1.15rem', fontWeight: 600, color: 'var(--text-heading, #e2e8f0)' }}>
+                                                    {patient.name}
+                                                </div>
+                                                <div className="text-secondary" style={{ fontSize: '0.9rem', marginTop: '2px' }}>
+                                                    📞 {patient.phone || patient.email || 'No contact provided'}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Visit Count & Expand Indicator */}
+                                        <div className="flex flex-center" style={{ gap: '1.5rem', textAlign: 'right' }}>
+                                            <div>
+                                                <span className="badge badge-confirmed">
+                                                    {visitCount} visit{visitCount === 1 ? '' : 's'}
+                                                </span>
+                                                <div className="text-secondary mt-1" style={{ fontSize: '0.85rem' }}>
+                                                    Last visit: {lastVisit ? formatDt(lastVisit) : 'None recorded'}
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline btn-sm"
+                                                style={{ pointerEvents: 'none' }}
+                                            >
+                                                {isExpanded ? '▲ Hide History' : '▼ View History'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Expanded Appointment History Table */}
+                                {isExpanded && (
+                                    <div
+                                        className="card-body fade-in"
+                                        style={{
+                                            borderTop: '1px solid var(--border-color, #334155)',
+                                            backgroundColor: 'rgba(0, 0, 0, 0.15)',
+                                            paddingTop: '1.25rem'
+                                        }}
+                                    >
+                                        <h4 style={{ margin: '0 0 1rem 0', color: 'var(--text-heading, #e2e8f0)', fontSize: '1.05rem' }}>
+                                            Appointment History & Consultations
+                                        </h4>
+
+                                        {appointments.length === 0 ? (
+                                            <p className="text-secondary" style={{ fontStyle: 'italic', margin: '0.5rem 0' }}>
+                                                No appointment history recorded for this patient.
+                                            </p>
+                                        ) : (
+                                            <div className="table-container">
+                                                <table>
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Date</th>
+                                                            <th>Time</th>
+                                                            <th>Status</th>
+                                                            <th>Reason</th>
+                                                            <th>Notes</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {appointments.map((apt) => {
+                                                            const statusLower = (apt.status || 'pending').toLowerCase();
+                                                            const hasPrescription = apt.prescription && (apt.prescription.diagnosis || apt.prescription.medications);
+
+                                                            return (
+                                                                <React.Fragment key={apt.id}>
+                                                                    <tr>
+                                                                        <td>
+                                                                            <strong>{formatDt(apt.date || apt.appointment_date)}</strong>
+                                                                        </td>
+                                                                        <td>{apt.time || apt.time_slot || apt.appointment_time || '-'}</td>
+                                                                        <td>
+                                                                            <span className={`badge badge-${statusLower}`}>
+                                                                                {apt.status}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td>{apt.reason || 'Consultation'}</td>
+                                                                        <td>{apt.notes || '-'}</td>
+                                                                    </tr>
+                                                                    {hasPrescription && (
+                                                                        <tr>
+                                                                            <td
+                                                                                colSpan="5"
+                                                                                style={{
+                                                                                    padding: '0.85rem 1rem',
+                                                                                    backgroundColor: 'rgba(13, 148, 136, 0.08)'
+                                                                                }}
+                                                                            >
+                                                                                <div
+                                                                                    className="prescription-card"
+                                                                                    style={{
+                                                                                        borderLeft: '4px solid var(--accent-teal, #0d9488)',
+                                                                                        paddingLeft: '1rem'
+                                                                                    }}
+                                                                                >
+                                                                                    <div style={{ fontWeight: 700, color: 'var(--accent-teal, #14b8a6)', marginBottom: '0.35rem' }}>
+                                                                                        💊 Prescription & Clinical Advice
+                                                                                    </div>
+                                                                                    <div className="grid-3" style={{ gap: '0.75rem', fontSize: '0.9rem' }}>
+                                                                                        <div>
+                                                                                            <span className="text-secondary" style={{ fontSize: '0.75rem', textTransform: 'uppercase', display: 'block' }}>
+                                                                                                Diagnosis
+                                                                                            </span>
+                                                                                            <strong>{apt.prescription.diagnosis || 'N/A'}</strong>
+                                                                                        </div>
+                                                                                        <div>
+                                                                                            <span className="text-secondary" style={{ fontSize: '0.75rem', textTransform: 'uppercase', display: 'block' }}>
+                                                                                                Medications
+                                                                                            </span>
+                                                                                            <span>{apt.prescription.medications || '-'}</span>
+                                                                                        </div>
+                                                                                        <div>
+                                                                                            <span className="text-secondary" style={{ fontSize: '0.75rem', textTransform: 'uppercase', display: 'block' }}>
+                                                                                                Instructions
+                                                                                            </span>
+                                                                                            <span>{apt.prescription.instructions || 'Standard care regimen'}</span>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </td>
+                                                                        </tr>
+                                                                    )}
+                                                                </React.Fragment>
+                                                            );
+                                                        })}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<DoctorPatients />);
+{% endraw %}
+</script>
+{% endblock %}

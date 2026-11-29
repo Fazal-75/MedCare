@@ -1,0 +1,535 @@
+{% extends 'base.html' %}
+{% block title %}Doctor Dashboard - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+// Safe utility helpers falling back to globals or graceful defaults
+const toast = (msg, type = 'info') => {
+    if (typeof showToast === 'function') {
+        showToast(msg, type);
+    } else {
+        console.log(`[Toast ${type}]: ${msg}`);
+    }
+};
+
+const initials = (name) => {
+    if (typeof getInitials === 'function') return getInitials(name);
+    if (!name) return '??';
+    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+};
+
+const avatarColor = (name) => {
+    if (typeof getAvatarColor === 'function') return getAvatarColor(name);
+    const colors = ['#0d9488', '#0284c7', '#6366f1', '#8b5cf6', '#ec4899', '#f59e0b'];
+    let hash = 0;
+    for (let i = 0; i < (name || '').length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
+};
+
+const formatDt = (dateStr) => {
+    if (typeof formatDate === 'function') return formatDate(dateStr);
+    if (!dateStr) return '';
+    try {
+        const d = new Date(dateStr);
+        return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch (e) {
+        return dateStr;
+    }
+};
+
+function DoctorDashboard() {
+    const [data, setData] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    // Complete Modal State
+    const [showCompleteModal, setShowCompleteModal] = useState(false);
+    const [selectedApt, setSelectedApt] = useState(null);
+    const [completeNotes, setCompleteNotes] = useState('');
+    const [submittingComplete, setSubmittingComplete] = useState(false);
+
+    // Prescribe Modal State
+    const [showPrescribeModal, setShowPrescribeModal] = useState(false);
+    const [prescribeApt, setPrescribeApt] = useState(null);
+    const [medications, setMedications] = useState('');
+    const [diagnosis, setDiagnosis] = useState('');
+    const [instructions, setInstructions] = useState('');
+    const [submittingPrescribe, setSubmittingPrescribe] = useState(false);
+
+    const fetchDashboardData = async () => {
+        try {
+            const res = await fetch('/api/doctor/dashboard');
+            if (!res.ok) {
+                throw new Error(`Failed to fetch dashboard data (${res.status})`);
+            }
+            const json = await res.json();
+            setData(json);
+        } catch (err) {
+            console.error('Dashboard fetch error:', err);
+            toast(err.message || 'Error loading dashboard', 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchDashboardData();
+    }, []);
+
+    const openCompleteModal = (apt) => {
+        setSelectedApt(apt);
+        setCompleteNotes('');
+        setShowCompleteModal(true);
+    };
+
+    const closeCompleteModal = () => {
+        if (submittingComplete) return;
+        setShowCompleteModal(false);
+        setSelectedApt(null);
+        setCompleteNotes('');
+    };
+
+    const handleCompleteSubmit = async (e) => {
+        if (e) e.preventDefault();
+        if (!selectedApt) return;
+        setSubmittingComplete(true);
+        try {
+            const res = await fetch(`/api/doctor/appointments/${selectedApt.id}/complete`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ notes: completeNotes })
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(result.error || result.message || 'Failed to complete appointment');
+            }
+            toast('Appointment marked as completed!', 'success');
+            closeCompleteModal();
+            fetchDashboardData();
+        } catch (err) {
+            console.error('Complete appointment error:', err);
+            toast(err.message || 'Error completing appointment', 'error');
+        } finally {
+            setSubmittingComplete(false);
+        }
+    };
+
+    const openPrescribeModal = (apt) => {
+        setPrescribeApt(apt);
+        setDiagnosis('');
+        setMedications('');
+        setInstructions('');
+        setShowPrescribeModal(true);
+    };
+
+    const closePrescribeModal = () => {
+        if (submittingPrescribe) return;
+        setShowPrescribeModal(false);
+        setPrescribeApt(null);
+        setDiagnosis('');
+        setMedications('');
+        setInstructions('');
+    };
+
+    const handlePrescribeSubmit = async (e) => {
+        if (e) e.preventDefault();
+        if (!prescribeApt) return;
+        if (!diagnosis.trim()) {
+            toast('Please enter a diagnosis', 'error');
+            return;
+        }
+        if (!medications.trim()) {
+            toast('Please specify medications', 'error');
+            return;
+        }
+        setSubmittingPrescribe(true);
+        try {
+            const res = await fetch('/api/doctor/prescriptions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    appointment_id: prescribeApt.id,
+                    medications: medications.trim(),
+                    diagnosis: diagnosis.trim(),
+                    instructions: instructions.trim()
+                })
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(result.error || result.message || 'Failed to issue prescription');
+            }
+            toast('Prescription issued successfully!', 'success');
+            closePrescribeModal();
+        } catch (err) {
+            console.error('Prescription error:', err);
+            toast(err.message || 'Error issuing prescription', 'error');
+        } finally {
+            setSubmittingPrescribe(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="loading-spinner text-center" style={{ padding: '4rem 1rem' }}>
+                <div className="spinner"></div>
+                <p className="mt-1 text-secondary">Loading doctor dashboard...</p>
+            </div>
+        );
+    }
+
+    const userName = (window.__USER__ && window.__USER__.name) ? window.__USER__.name : 'Doctor';
+    const stats = (data && data.stats) ? data.stats : { total_patients: 0, total_appointments: 0, completed: 0, pending: 0 };
+    const todayAppointments = (data && Array.isArray(data.today_appointments)) ? data.today_appointments : [];
+    const recentReviews = (data && Array.isArray(data.recent_reviews)) ? data.recent_reviews : [];
+
+    return (
+        <div className="doctor-dashboard-view fade-in">
+            {/* Page Header */}
+            <div className="page-header flex flex-between" style={{ alignItems: 'center', marginBottom: '1.5rem' }}>
+                <div>
+                    <h1 className="page-title">Doctor Dashboard</h1>
+                    <p className="text-secondary" style={{ margin: '0.25rem 0 0' }}>
+                        Welcome back! Overview of your clinical schedule and patient records.
+                    </p>
+                </div>
+                <div className="flex flex-center" style={{ gap: '0.5rem' }}>
+                    <span className="badge badge-confirmed">Clinical Portal</span>
+                </div>
+            </div>
+
+            {/* Welcome Card */}
+            <div className="card mb-2">
+                <div className="card-body flex flex-between" style={{ alignItems: 'center', gap: '1rem' }}>
+                    <div>
+                        <h2 style={{ fontSize: '1.35rem', fontWeight: 600, color: 'var(--text-heading, #e2e8f0)', margin: '0 0 0.35rem' }}>
+                            Welcome, Dr. {userName}!
+                        </h2>
+                        <p className="text-secondary" style={{ margin: 0, fontSize: '0.95rem' }}>
+                            Here is your overview for today. You have {todayAppointments.length} appointment{todayAppointments.length === 1 ? '' : 's'} scheduled today.
+                        </p>
+                    </div>
+                    <div
+                        className="doctor-avatar"
+                        style={{
+                            backgroundColor: avatarColor(userName),
+                            width: '54px',
+                            height: '54px',
+                            fontSize: '1.25rem',
+                            flexShrink: 0
+                        }}
+                    >
+                        {initials(userName)}
+                    </div>
+                </div>
+            </div>
+
+            {/* Stats Grid */}
+            <div className="stats-grid mb-2">
+                <div className="stat-card">
+                    <div className="stat-icon">👥</div>
+                    <div className="stat-number">{stats.total_patients ?? 0}</div>
+                    <div className="stat-label">Total Patients</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">📅</div>
+                    <div className="stat-number">{todayAppointments.length}</div>
+                    <div className="stat-label">Today</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">✅</div>
+                    <div className="stat-number">{stats.completed ?? stats.completed_count ?? 0}</div>
+                    <div className="stat-label">Completed</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">⏳</div>
+                    <div className="stat-number">{stats.pending ?? stats.pending_count ?? 0}</div>
+                    <div className="stat-label">Pending</div>
+                </div>
+            </div>
+
+            {/* Today's Appointments Card */}
+            <div className="card mb-2">
+                <div className="card-header flex flex-between" style={{ alignItems: 'center' }}>
+                    <h3 style={{ margin: 0 }}>Today's Appointments</h3>
+                    <span className="text-secondary" style={{ fontSize: '0.9rem' }}>
+                        {todayAppointments.length} Scheduled
+                    </span>
+                </div>
+                <div className="card-body">
+                    {todayAppointments.length === 0 ? (
+                        <div className="empty-state text-center" style={{ padding: '2.5rem 1rem' }}>
+                            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🩺</div>
+                            <p style={{ margin: 0 }}>No appointments scheduled for today</p>
+                        </div>
+                    ) : (
+                        <div className="appointment-list">
+                            {todayAppointments.map((apt) => {
+                                const statusLower = (apt.status || 'pending').toLowerCase();
+                                const isActionable = statusLower === 'pending' || statusLower === 'confirmed';
+                                const isCompleted = statusLower === 'completed';
+
+                                return (
+                                    <div className="appointment-card mb-1" key={apt.id}>
+                                        <div className="appointment-header flex flex-between" style={{ alignItems: 'center' }}>
+                                            <div className="flex flex-center" style={{ gap: '0.75rem' }}>
+                                                <div
+                                                    className="doctor-avatar"
+                                                    style={{
+                                                        backgroundColor: avatarColor(apt.patient_name),
+                                                        width: '42px',
+                                                        height: '42px',
+                                                        fontSize: '0.95rem'
+                                                    }}
+                                                >
+                                                    {initials(apt.patient_name)}
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontWeight: 600, color: 'var(--text-heading, #e2e8f0)', fontSize: '1.05rem' }}>
+                                                        {apt.patient_name || 'Patient'}
+                                                    </div>
+                                                    <div className="text-secondary" style={{ fontSize: '0.8rem' }}>
+                                                        Appointment ID: #{apt.id}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <span className={`badge badge-${statusLower}`}>
+                                                {apt.status}
+                                            </span>
+                                        </div>
+
+                                        <div className="appointment-details mt-1">
+                                            <div><strong>Time:</strong> {apt.time || apt.time_slot || apt.appointment_time || 'Scheduled Today'}</div>
+                                            <div><strong>Reason:</strong> {apt.reason || 'General Medical Consultation'}</div>
+                                        </div>
+
+                                        <div className="flex mt-1" style={{ gap: '0.5rem', justifyContent: 'flex-end' }}>
+                                            {isActionable && (
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-success btn-sm"
+                                                    onClick={() => openCompleteModal(apt)}
+                                                >
+                                                    ✓ Complete
+                                                </button>
+                                            )}
+                                            {isCompleted && (
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-primary btn-sm"
+                                                    onClick={() => openPrescribeModal(apt)}
+                                                >
+                                                    💊 Prescribe
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Recent Reviews Card */}
+            <div className="card mb-2">
+                <div className="card-header">
+                    <h3 style={{ margin: 0 }}>Recent Reviews</h3>
+                </div>
+                <div className="card-body">
+                    {recentReviews.length === 0 ? (
+                        <div className="empty-state text-center" style={{ padding: '2rem 1rem' }}>
+                            <p style={{ margin: 0 }}>No reviews yet</p>
+                        </div>
+                    ) : (
+                        <div className="timeline">
+                            {recentReviews.slice(0, 3).map((rev, idx) => (
+                                <div
+                                    className="timeline-item mb-1 pb-1"
+                                    key={idx}
+                                    style={{
+                                        borderBottom: idx < Math.min(recentReviews.length, 3) - 1 ? '1px solid var(--border-color, #334155)' : 'none'
+                                    }}
+                                >
+                                    <div className="flex flex-between" style={{ alignItems: 'center' }}>
+                                        <strong style={{ color: 'var(--text-heading, #e2e8f0)' }}>
+                                            {rev.patient_name || 'Verified Patient'}
+                                        </strong>
+                                        <span className="text-secondary" style={{ fontSize: '0.85rem' }}>
+                                            {formatDt(rev.date || rev.created_at)}
+                                        </span>
+                                    </div>
+                                    <div className="rating-stars mt-1 flex" style={{ alignItems: 'center', gap: '3px' }}>
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <span
+                                                key={star}
+                                                className={`star ${star <= (rev.rating || 5) ? 'filled' : ''}`}
+                                            >
+                                                ★
+                                            </span>
+                                        ))}
+                                        <span style={{ fontSize: '0.85rem', color: 'var(--accent-amber, #fbbf24)', marginLeft: '6px', fontWeight: 600 }}>
+                                            {rev.rating}/5
+                                        </span>
+                                    </div>
+                                    <p className="mt-1 text-secondary" style={{ fontStyle: 'italic', margin: '0.35rem 0 0' }}>
+                                        "{rev.comment || 'Patient provided feedback for consultation.'}"
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Complete Appointment Modal */}
+            {showCompleteModal && selectedApt && (
+                <div
+                    className="modal-overlay"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) closeCompleteModal();
+                    }}
+                >
+                    <div className="modal fade-in">
+                        <div className="modal-header flex flex-between" style={{ alignItems: 'center' }}>
+                            <h3 style={{ margin: 0 }}>Complete Appointment</h3>
+                            <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={closeCompleteModal}
+                                disabled={submittingComplete}
+                            >
+                                &times;
+                            </button>
+                        </div>
+                        <form onSubmit={handleCompleteSubmit}>
+                            <div className="modal-body">
+                                <p className="mb-1">
+                                    Completing appointment for patient: <strong>{selectedApt.patient_name}</strong>
+                                </p>
+                                <div className="form-group">
+                                    <label className="form-label">Consultation Notes & Observations</label>
+                                    <textarea
+                                        className="form-textarea w-100"
+                                        rows="4"
+                                        value={completeNotes}
+                                        onChange={(e) => setCompleteNotes(e.target.value)}
+                                        placeholder="Enter clinical notes, diagnosis observations, or recommendations..."
+                                    ></textarea>
+                                </div>
+                            </div>
+                            <div className="modal-footer flex flex-between">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={closeCompleteModal}
+                                    disabled={submittingComplete}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="btn btn-success"
+                                    disabled={submittingComplete}
+                                >
+                                    {submittingComplete ? 'Saving...' : 'Submit & Mark Completed'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Prescribe Modal */}
+            {showPrescribeModal && prescribeApt && (
+                <div
+                    className="modal-overlay"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) closePrescribeModal();
+                    }}
+                >
+                    <div className="modal fade-in">
+                        <div className="modal-header flex flex-between" style={{ alignItems: 'center' }}>
+                            <h3 style={{ margin: 0 }}>Issue Prescription</h3>
+                            <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={closePrescribeModal}
+                                disabled={submittingPrescribe}
+                            >
+                                &times;
+                            </button>
+                        </div>
+                        <form onSubmit={handlePrescribeSubmit}>
+                            <div className="modal-body">
+                                <p className="mb-1">
+                                    Issuing prescription for: <strong>{prescribeApt.patient_name}</strong>
+                                </p>
+                                <div className="form-group">
+                                    <label className="form-label">Diagnosis *</label>
+                                    <input
+                                        type="text"
+                                        className="form-input w-100"
+                                        value={diagnosis}
+                                        onChange={(e) => setDiagnosis(e.target.value)}
+                                        placeholder="e.g. Acute Viral Bronchitis"
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Medications (Name, Dosage, Duration) *</label>
+                                    <textarea
+                                        className="form-textarea w-100"
+                                        rows="3"
+                                        value={medications}
+                                        onChange={(e) => setMedications(e.target.value)}
+                                        placeholder="e.g. Paracetamol 500mg - 1 tablet three times a day for 5 days"
+                                        required
+                                    ></textarea>
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Instructions / Advice</label>
+                                    <textarea
+                                        className="form-textarea w-100"
+                                        rows="3"
+                                        value={instructions}
+                                        onChange={(e) => setInstructions(e.target.value)}
+                                        placeholder="e.g. Drink warm fluids, avoid cold exposure, report back if fever persists."
+                                    ></textarea>
+                                </div>
+                            </div>
+                            <div className="modal-footer flex flex-between">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={closePrescribeModal}
+                                    disabled={submittingPrescribe}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="btn btn-primary"
+                                    disabled={submittingPrescribe}
+                                >
+                                    {submittingPrescribe ? 'Issuing...' : 'Issue Prescription'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<DoctorDashboard />);
+{% endraw %}
+</script>
+{% endblock %}

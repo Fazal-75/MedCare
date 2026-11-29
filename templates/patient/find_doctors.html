@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+{% block title %}Find Doctors - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+function FindDoctors() {
+    const [doctors, setDoctors] = useState([]);
+    const [search, setSearch] = useState('');
+    const [specialty, setSpecialty] = useState('All');
+    const [location, setLocation] = useState('All');
+    const [loading, setLoading] = useState(true);
+
+    const safeGetInitials = (name) => {
+        if (typeof getInitials === 'function') return getInitials(name);
+        if (!name) return 'DR';
+        return name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+    };
+
+    const safeGetAvatarColor = (name) => {
+        if (typeof getAvatarColor === 'function') return getAvatarColor(name);
+        const colors = ['#2563eb', '#7c3aed', '#059669', '#d97706', '#dc2626', '#0891b2', '#4f46e5'];
+        let hash = 0;
+        for (let i = 0; i < (name || '').length; i++) {
+            hash = name.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        return colors[Math.abs(hash) % colors.length];
+    };
+
+    useEffect(() => {
+        setLoading(true);
+        const debounceTimer = setTimeout(() => {
+            const params = new URLSearchParams();
+            if (search.trim()) {
+                params.append('search', search.trim());
+            }
+            if (specialty && specialty !== 'All') {
+                params.append('specialty', specialty);
+            }
+            if (location && location !== 'All') {
+                params.append('location', location);
+            }
+
+            const queryString = params.toString();
+            const url = queryString ? `/api/doctors?${queryString}` : '/api/doctors';
+
+            fetch(url)
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error('Failed to load doctors');
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    setDoctors(Array.isArray(data) ? data : []);
+                    setLoading(false);
+                })
+                .catch(err => {
+                    console.error('Error fetching doctors:', err);
+                    if (typeof showToast === 'function') {
+                        showToast('Error loading doctors', 'error');
+                    }
+                    setLoading(false);
+                });
+        }, 300);
+
+        return () => clearTimeout(debounceTimer);
+    }, [search, specialty, location]);
+
+    return (
+        <div className="fade-in">
+            <div className="page-header">
+                <h1 className="page-title">Find Doctors</h1>
+            </div>
+
+            {/* Search Bar */}
+            <div className="search-bar mb-2">
+                <input
+                    type="text"
+                    className="search-input form-input"
+                    placeholder="Search doctors by name..."
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                />
+            </div>
+
+            {/* Filters */}
+            <div className="filters flex mb-2" style={{ gap: '1rem', flexWrap: 'wrap' }}>
+                <div className="form-group" style={{ margin: 0, minWidth: '180px' }}>
+                    <select
+                        className="filter-select form-select"
+                        value={specialty}
+                        onChange={e => setSpecialty(e.target.value)}
+                    >
+                        <option value="All">All Specialties</option>
+                        <option value="Cardiology">Cardiology</option>
+                        <option value="Dermatology">Dermatology</option>
+                        <option value="Orthopedics">Orthopedics</option>
+                        <option value="Neurology">Neurology</option>
+                        <option value="Pediatrics">Pediatrics</option>
+                        <option value="General Medicine">General Medicine</option>
+                        <option value="ENT">ENT</option>
+                        <option value="Ophthalmology">Ophthalmology</option>
+                    </select>
+                </div>
+                <div className="form-group" style={{ margin: 0, minWidth: '180px' }}>
+                    <select
+                        className="filter-select form-select"
+                        value={location}
+                        onChange={e => setLocation(e.target.value)}
+                    >
+                        <option value="All">All Locations</option>
+                        <option value="Delhi">Delhi</option>
+                        <option value="Mumbai">Mumbai</option>
+                        <option value="Bangalore">Bangalore</option>
+                        <option value="Hyderabad">Hyderabad</option>
+                        <option value="Chennai">Chennai</option>
+                        <option value="Pune">Pune</option>
+                    </select>
+                </div>
+            </div>
+
+            {/* Content List */}
+            {loading ? (
+                <div className="loading-spinner">
+                    <div className="spinner"></div>
+                </div>
+            ) : doctors.length === 0 ? (
+                <div className="empty-state">No doctors found matching your criteria</div>
+            ) : (
+                <div className="grid-3">
+                    {doctors.map(doc => {
+                        const avatarBg = safeGetAvatarColor(doc.name);
+                        const initials = safeGetInitials(doc.name);
+                        const rating = doc.rating !== undefined && doc.rating !== null ? doc.rating : '4.8';
+                        const reviews = doc.total_reviews !== undefined && doc.total_reviews !== null ? doc.total_reviews : 0;
+
+                        return (
+                            <div key={doc.id} className="card doctor-card">
+                                <div className="card-body">
+                                    <div className="flex flex-center" style={{ gap: '1rem', marginBottom: '1rem' }}>
+                                        <div
+                                            className="doctor-avatar"
+                                            style={{
+                                                backgroundColor: avatarBg,
+                                                color: '#ffffff',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                fontWeight: 600,
+                                                fontSize: '1.25rem',
+                                                width: '56px',
+                                                height: '56px',
+                                                borderRadius: '50%',
+                                                flexShrink: 0
+                                            }}
+                                        >
+                                            {initials}
+                                        </div>
+                                        <div className="doctor-info" style={{ flex: 1, minWidth: 0 }}>
+                                            <h3 className="doctor-name" style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem' }}>
+                                                {doc.name}
+                                            </h3>
+                                            <div className="doctor-specialty" style={{ fontWeight: 500, color: '#2563eb' }}>
+                                                {doc.specialty}
+                                            </div>
+                                            {doc.qualification && (
+                                                <div className="text-secondary" style={{ fontSize: '0.875rem', marginTop: '0.2rem' }}>
+                                                    {doc.qualification}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="doctor-meta mb-1" style={{ fontSize: '0.9rem', color: '#4b5563' }}>
+                                        <span>{doc.experience ? `${doc.experience} yrs exp` : 'Experienced'}</span>
+                                        <span> &nbsp;|&nbsp; </span>
+                                        <span>₹{doc.fee || doc.consultation_fee || '500'}</span>
+                                        <span> &nbsp;|&nbsp; </span>
+                                        <span>📍{doc.location || 'Clinic'}</span>
+                                    </div>
+
+                                    <div className="doctor-rating mb-2" style={{ fontSize: '0.9rem', color: '#f59e0b', fontWeight: 500 }}>
+                                        ⭐ {rating} <span style={{ color: '#6b7280', fontWeight: 400 }}>({reviews} reviews)</span>
+                                    </div>
+
+                                    <button
+                                        className="btn btn-primary btn-sm w-100"
+                                        onClick={() => { window.location.href = `/patient/book/${doc.id}`; }}
+                                    >
+                                        Book Appointment
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<FindDoctors />);
+{% endraw %}
+</script>
+{% endblock %}

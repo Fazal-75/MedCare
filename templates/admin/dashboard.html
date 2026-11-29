@@ -1,0 +1,463 @@
+{% extends 'base.html' %}
+{% block title %}Admin Dashboard - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+const toast = (msg, type = 'info') => {
+    if (typeof showToast === 'function') {
+        showToast(msg, type);
+    } else {
+        console.log(`[Toast ${type}]: ${msg}`);
+    }
+};
+
+const initials = (name) => {
+    if (typeof getInitials === 'function') return getInitials(name);
+    if (!name) return '??';
+    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+};
+
+const avatarColor = (name) => {
+    if (typeof getAvatarColor === 'function') return getAvatarColor(name);
+    const colors = ['#0d9488', '#0284c7', '#6366f1', '#8b5cf6', '#ec4899', '#f59e0b'];
+    let hash = 0;
+    for (let i = 0; i < (name || '').length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
+};
+
+const formatDt = (dateStr) => {
+    if (typeof formatDate === 'function') return formatDate(dateStr);
+    if (!dateStr) return '';
+    try {
+        const d = new Date(dateStr);
+        return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch (e) {
+        return dateStr;
+    }
+};
+
+function AdminDashboard() {
+    const [data, setData] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchStats = async () => {
+            try {
+                const res = await fetch('/api/admin/stats');
+                if (!res.ok) {
+                    throw new Error(`Failed to load administrative analytics (${res.status})`);
+                }
+                const json = await res.json();
+                setData(json);
+            } catch (err) {
+                console.error('Admin stats fetch error:', err);
+                toast(err.message || 'Error loading admin stats', 'error');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchStats();
+    }, []);
+
+    if (loading) {
+        return (
+            <div className="loading-spinner text-center" style={{ padding: '4rem 1rem' }}>
+                <div className="spinner"></div>
+                <p className="mt-1 text-secondary">Loading system analytics...</p>
+            </div>
+        );
+    }
+
+    const totalDoctors = (data && data.total_doctors) || 0;
+    const totalPatients = (data && data.total_patients) || 0;
+    const totalAppointments = (data && data.total_appointments) || 0;
+    const revenue = (data && data.total_revenue != null)
+        ? data.total_revenue
+        : totalAppointments * 450;
+
+    const appointmentsByStatus = (data && data.appointments_by_status) || {
+        pending: 0,
+        confirmed: 0,
+        completed: 0,
+        cancelled: 0
+    };
+
+    const appointmentsBySpecialty = (data && Array.isArray(data.appointments_by_specialty))
+        ? data.appointments_by_specialty
+        : [];
+
+    const topDoctors = (data && Array.isArray(data.top_doctors))
+        ? data.top_doctors
+        : [];
+
+    const recentAppointments = (data && Array.isArray(data.recent_appointments))
+        ? data.recent_appointments
+        : [];
+
+    const maxSpecialtyCount = Math.max(
+        ...appointmentsBySpecialty.map((s) => s.count || 0),
+        1
+    );
+
+    return (
+        <div className="admin-dashboard-view fade-in">
+            {/* Page Header */}
+            <div className="page-header flex flex-between" style={{ alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+                <div>
+                    <h1 className="page-title">Admin Dashboard</h1>
+                    <p className="text-secondary" style={{ margin: '0.25rem 0 0' }}>
+                        High-level clinical metrics, department breakdown, and doctor performance.
+                    </p>
+                </div>
+                <span className="badge badge-confirmed">System Administrator</span>
+            </div>
+
+            {/* Stats Grid */}
+            <div className="stats-grid mb-2">
+                <div className="stat-card">
+                    <div className="stat-icon">🏥</div>
+                    <div className="stat-number">{totalDoctors}</div>
+                    <div className="stat-label">Doctors</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">👥</div>
+                    <div className="stat-number">{totalPatients}</div>
+                    <div className="stat-label">Patients</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">📋</div>
+                    <div className="stat-number">{totalAppointments}</div>
+                    <div className="stat-label">Appointments</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">💰</div>
+                    <div className="stat-number">₹{revenue.toLocaleString()}</div>
+                    <div className="stat-label">Revenue</div>
+                </div>
+            </div>
+
+            {/* Appointments by Status */}
+            <div className="card mb-2">
+                <div className="card-header">
+                    <h3 style={{ margin: 0 }}>Appointments by Status</h3>
+                </div>
+                <div className="card-body">
+                    <div className="grid-4" style={{ gap: '1rem' }}>
+                        {/* Pending */}
+                        <div
+                            className="card text-center"
+                            style={{
+                                padding: '1.25rem',
+                                backgroundColor: 'rgba(255, 183, 77, 0.12)',
+                                border: '1px solid rgba(255, 183, 77, 0.35)'
+                            }}
+                        >
+                            <div style={{ fontSize: '1.8rem' }}>⏳</div>
+                            <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--accent-amber, #f59e0b)', marginTop: '0.25rem' }}>
+                                {appointmentsByStatus.pending || 0}
+                            </div>
+                            <div className="badge badge-pending mt-1">Pending</div>
+                        </div>
+
+                        {/* Confirmed */}
+                        <div
+                            className="card text-center"
+                            style={{
+                                padding: '1.25rem',
+                                backgroundColor: 'rgba(77, 182, 172, 0.12)',
+                                border: '1px solid rgba(77, 182, 172, 0.35)'
+                            }}
+                        >
+                            <div style={{ fontSize: '1.8rem' }}>✅</div>
+                            <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--accent-teal, #14b8a6)', marginTop: '0.25rem' }}>
+                                {appointmentsByStatus.confirmed || 0}
+                            </div>
+                            <div className="badge badge-confirmed mt-1">Confirmed</div>
+                        </div>
+
+                        {/* Completed */}
+                        <div
+                            className="card text-center"
+                            style={{
+                                padding: '1.25rem',
+                                backgroundColor: 'rgba(91, 141, 239, 0.12)',
+                                border: '1px solid rgba(91, 141, 239, 0.35)'
+                            }}
+                        >
+                            <div style={{ fontSize: '1.8rem' }}>✔️</div>
+                            <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--accent, #3b82f6)', marginTop: '0.25rem' }}>
+                                {appointmentsByStatus.completed || 0}
+                            </div>
+                            <div className="badge badge-completed mt-1">Completed</div>
+                        </div>
+
+                        {/* Cancelled */}
+                        <div
+                            className="card text-center"
+                            style={{
+                                padding: '1.25rem',
+                                backgroundColor: 'rgba(229, 115, 115, 0.12)',
+                                border: '1px solid rgba(229, 115, 115, 0.35)'
+                            }}
+                        >
+                            <div style={{ fontSize: '1.8rem' }}>❌</div>
+                            <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--accent-coral, #ef4444)', marginTop: '0.25rem' }}>
+                                {appointmentsByStatus.cancelled || 0}
+                            </div>
+                            <div className="badge badge-cancelled mt-1">Cancelled</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Appointments by Specialty (CSS Bar Chart) */}
+            <div className="card mb-2">
+                <div className="card-header flex flex-between" style={{ alignItems: 'center' }}>
+                    <h3 style={{ margin: 0 }}>Appointments by Specialty</h3>
+                    <span className="text-secondary" style={{ fontSize: '0.9rem' }}>
+                        Department Load Distribution
+                    </span>
+                </div>
+                <div className="card-body">
+                    {appointmentsBySpecialty.length === 0 ? (
+                        <div className="empty-state text-center" style={{ padding: '2rem 1rem' }}>
+                            <p style={{ margin: 0 }}>No specialty data available yet</p>
+                        </div>
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            {appointmentsBySpecialty.map((item, idx) => {
+                                const count = item.count || 0;
+                                const pct = Math.round((count / maxSpecialtyCount) * 100);
+                                return (
+                                    <div key={idx} className="flex flex-center" style={{ gap: '1rem', width: '100%' }}>
+                                        {/* Specialty Name Label (approx 30%) */}
+                                        <div
+                                            style={{
+                                                width: '30%',
+                                                minWidth: '130px',
+                                                fontWeight: 500,
+                                                color: 'var(--text-heading, #e2e8f0)',
+                                                textOverflow: 'ellipsis',
+                                                overflow: 'hidden',
+                                                whiteSpace: 'nowrap'
+                                            }}
+                                            title={item.specialty}
+                                        >
+                                            {item.specialty}
+                                        </div>
+
+                                        {/* Proportional Bar */}
+                                        <div
+                                            style={{
+                                                flex: 1,
+                                                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                                                borderRadius: '8px',
+                                                height: '28px',
+                                                overflow: 'hidden',
+                                                display: 'flex',
+                                                alignItems: 'center'
+                                            }}
+                                        >
+                                            <div
+                                                style={{
+                                                    width: `${Math.max(pct, 3)}%`,
+                                                    height: '100%',
+                                                    background: 'linear-gradient(90deg, #0d9488 0%, #14b8a6 100%)',
+                                                    borderRadius: '8px',
+                                                    transition: 'width 0.6s ease',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'flex-end',
+                                                    paddingRight: '10px',
+                                                    color: '#ffffff',
+                                                    fontSize: '0.8rem',
+                                                    fontWeight: 700
+                                                }}
+                                            >
+                                                {pct > 15 ? count : ''}
+                                            </div>
+                                        </div>
+
+                                        {/* Count Number on Right */}
+                                        <div
+                                            style={{
+                                                width: '50px',
+                                                textAlign: 'right',
+                                                fontWeight: 600,
+                                                color: 'var(--text-heading, #e2e8f0)'
+                                            }}
+                                        >
+                                            {count}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Top Doctors Table */}
+            <div className="card mb-2">
+                <div className="card-header flex flex-between" style={{ alignItems: 'center' }}>
+                    <h3 style={{ margin: 0 }}>Top Doctors</h3>
+                    <span className="text-secondary" style={{ fontSize: '0.9rem' }}>
+                        Ranked by Consultations & Ratings
+                    </span>
+                </div>
+                <div className="card-body">
+                    {topDoctors.length === 0 ? (
+                        <div className="empty-state text-center" style={{ padding: '2rem 1rem' }}>
+                            <p style={{ margin: 0 }}>No doctor ranking data available</p>
+                        </div>
+                    ) : (
+                        <div className="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style={{ width: '60px', textAlign: 'center' }}>#</th>
+                                        <th>Doctor Name</th>
+                                        <th>Specialty</th>
+                                        <th>Rating</th>
+                                        <th>Appointments</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {topDoctors.map((doc, idx) => (
+                                        <tr key={idx}>
+                                            <td style={{ textAlign: 'center' }}>
+                                                <span
+                                                    style={{
+                                                        display: 'inline-block',
+                                                        width: '26px',
+                                                        height: '26px',
+                                                        lineHeight: '26px',
+                                                        borderRadius: '50%',
+                                                        fontWeight: 700,
+                                                        fontSize: '0.85rem',
+                                                        backgroundColor:
+                                                            idx === 0 ? '#f59e0b' : idx === 1 ? '#94a3b8' : idx === 2 ? '#b45309' : 'rgba(255, 255, 255, 0.08)',
+                                                        color: idx < 3 ? '#0f172a' : 'inherit'
+                                                    }}
+                                                >
+                                                    {idx + 1}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="flex flex-center" style={{ gap: '0.75rem' }}>
+                                                    <div
+                                                        className="doctor-avatar"
+                                                        style={{
+                                                            backgroundColor: avatarColor(doc.name),
+                                                            width: '36px',
+                                                            height: '36px',
+                                                            fontSize: '0.85rem'
+                                                        }}
+                                                    >
+                                                        {initials(doc.name)}
+                                                    </div>
+                                                    <strong style={{ color: 'var(--text-heading, #e2e8f0)' }}>
+                                                        {doc.name}
+                                                    </strong>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span className="doctor-specialty">{doc.specialty || 'General'}</span>
+                                            </td>
+                                            <td>
+                                                <span className="doctor-rating" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                    ⭐ <strong>{doc.rating != null ? Number(doc.rating).toFixed(1) : '5.0'}</strong>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <strong>{doc.total_appointments ?? 0}</strong> consultations
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Recent Appointments Table */}
+            <div className="card mb-2">
+                <div className="card-header flex flex-between" style={{ alignItems: 'center' }}>
+                    <h3 style={{ margin: 0 }}>Recent Appointments</h3>
+                    <span className="text-secondary" style={{ fontSize: '0.9rem' }}>
+                        Latest Activity across Clinics
+                    </span>
+                </div>
+                <div className="card-body">
+                    {recentAppointments.length === 0 ? (
+                        <div className="empty-state text-center" style={{ padding: '2rem 1rem' }}>
+                            <p style={{ margin: 0 }}>No recent appointments found</p>
+                        </div>
+                    ) : (
+                        <div className="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Patient</th>
+                                        <th>Doctor</th>
+                                        <th>Date</th>
+                                        <th>Time</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {recentAppointments.map((apt, idx) => {
+                                        const statusLower = (apt.status || 'pending').toLowerCase();
+                                        return (
+                                            <tr key={apt.id || idx}>
+                                                <td>
+                                                    <div className="flex flex-center" style={{ gap: '0.6rem' }}>
+                                                        <div
+                                                            className="doctor-avatar"
+                                                            style={{
+                                                                backgroundColor: avatarColor(apt.patient_name),
+                                                                width: '32px',
+                                                                height: '32px',
+                                                                fontSize: '0.75rem'
+                                                            }}
+                                                        >
+                                                            {initials(apt.patient_name)}
+                                                        </div>
+                                                        <strong>{apt.patient_name || 'Patient'}</strong>
+                                                    </div>
+                                                </td>
+                                                <td>{apt.doctor_name || 'Dr. Assigned'}</td>
+                                                <td>{formatDt(apt.date || apt.appointment_date)}</td>
+                                                <td>{apt.time || apt.time_slot || apt.appointment_time || '-'}</td>
+                                                <td>
+                                                    <span className={`badge badge-${statusLower}`}>
+                                                        {apt.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<AdminDashboard />);
+{% endraw %}
+</script>
+{% endblock %}

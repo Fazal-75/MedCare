@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}MedCare - Doctor Appointment Scheduler{% endblock %}</title>
+    <meta name="description" content="Book doctor appointments online. Find specialists, manage schedules, and access medical records.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-logo">🏥 MedCare</a>
+            <div class="nav-links" id="navLinks">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/about" class="nav-link">About</a>
+                {% if current_user.is_authenticated %}
+                    {% if current_user.role == 'patient' %}
+                        <a href="/patient/dashboard" class="nav-link">Dashboard</a>
+                        <a href="/patient/find-doctors" class="nav-link">Find Doctors</a>
+                        <a href="/patient/appointments" class="nav-link">Appointments</a>
+                    {% elif current_user.role == 'doctor' %}
+                        <a href="/doctor/dashboard" class="nav-link">Dashboard</a>
+                        <a href="/doctor/schedule" class="nav-link">Schedule</a>
+                        <a href="/doctor/patients" class="nav-link">Patients</a>
+                    {% elif current_user.role == 'admin' %}
+                        <a href="/admin/dashboard" class="nav-link">Dashboard</a>
+                    {% endif %}
+                    <span class="nav-user">👤 {{ current_user.name }}</span>
+                    <a href="#" onclick="event.preventDefault(); logout()" class="btn btn-outline btn-sm">Logout</a>
+                {% else %}
+                    <a href="/login" class="btn btn-primary btn-sm">Login</a>
+                    <a href="/register" class="btn btn-outline btn-sm">Register</a>
+                {% endif %}
+            </div>
+            <button class="nav-toggle" onclick="toggleNav()" aria-label="Toggle navigation">☰</button>
+        </div>
+    </nav>
+    <main>{% block content %}{% endblock %}</main>
+    <footer class="footer">
+        <div class="container">
+            <p>© 2024 MedCare - Doctor Appointment Scheduler | College Project</p>
+        </div>
+    </footer>
+    {% if current_user.is_authenticated %}
+    <script>
+        window.__USER__ = { id: {{ current_user.id }}, name: "{{ current_user.name }}", email: "{{ current_user.email }}", role: "{{ current_user.role }}" };
+    </script>
+    {% else %}
+    <script>window.__USER__ = null;</script>
+    {% endif %}
+    <div id="toast-container" class="toast-container"></div>
+    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

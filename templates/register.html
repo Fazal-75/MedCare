@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Register - MedCare{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <!-- Left Auth Form Side -->
+    <div class="auth-form" style="max-width: 540px;">
+        <h1 class="auth-title">Create an Account</h1>
+        <p class="auth-subtitle">Register to book appointments or manage your clinic</p>
+
+        <form id="registerForm" onsubmit="event.preventDefault(); handleRegister();">
+            <div class="form-group">
+                <label for="name" class="form-label required">Full Name</label>
+                <input 
+                    type="text" 
+                    id="name" 
+                    name="name" 
+                    class="form-input" 
+                    placeholder="Dr. Jane Smith or John Doe" 
+                    required 
+                    autocomplete="name"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="reg-email" class="form-label required">Email Address</label>
+                <input 
+                    type="email" 
+                    id="reg-email" 
+                    name="email" 
+                    class="form-input" 
+                    placeholder="name@example.com" 
+                    required 
+                    autocomplete="email"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="phone" class="form-label">Phone Number</label>
+                <input 
+                    type="tel" 
+                    id="phone" 
+                    name="phone" 
+                    class="form-input" 
+                    placeholder="+91 98765 43210" 
+                    autocomplete="tel"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="reg-password" class="form-label required">Password</label>
+                <input 
+                    type="password" 
+                    id="reg-password" 
+                    name="password" 
+                    class="form-input" 
+                    placeholder="At least 6 characters" 
+                    required 
+                    minlength="6" 
+                    autocomplete="new-password"
+                >
+            </div>
+
+            <div class="form-group">
+                <label class="form-label required">I am registering as</label>
+                <div class="radio-group">
+                    <div class="radio-card">
+                        <input 
+                            type="radio" 
+                            id="role-patient" 
+                            name="role" 
+                            value="patient" 
+                            checked 
+                            onchange="toggleDoctorFields()"
+                        >
+                        <label for="role-patient" class="radio-label">
+                            <span>👤 Patient</span>
+                        </label>
+                    </div>
+                    <div class="radio-card">
+                        <input 
+                            type="radio" 
+                            id="role-doctor" 
+                            name="role" 
+                            value="doctor" 
+                            onchange="toggleDoctorFields()"
+                        >
+                        <label for="role-doctor" class="radio-label">
+                            <span>🩺 Doctor</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doctor Additional Fields (Hidden by default) -->
+            <div id="doctorFields" class="hidden">
+                <hr style="margin: 20px 0; border-color: rgba(91, 141, 239, 0.3);">
+                <h4 style="margin-bottom: 16px; color: var(--accent-teal);">Doctor Professional Details</h4>
+
+                <div class="form-group">
+                    <label for="specialty" class="form-label required">Specialty</label>
+                    <select id="specialty" name="specialty" class="form-select">
+                        <option value="" disabled selected>Select Medical Specialty</option>
+                        <option value="Cardiology">❤️ Cardiology</option>
+                        <option value="Dermatology">🧴 Dermatology</option>
+                        <option value="Orthopedics">🦴 Orthopedics</option>
+                        <option value="Neurology">🧠 Neurology</option>
+                        <option value="Pediatrics">👶 Pediatrics</option>
+                        <option value="General Medicine">🩺 General Medicine</option>
+                        <option value="ENT">👂 ENT</option>
+                        <option value="Ophthalmology">👁️ Ophthalmology</option>
+                    </select>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="qualification" class="form-label">Qualification</label>
+                        <input 
+                            type="text" 
+                            id="qualification" 
+                            name="qualification" 
+                            class="form-input" 
+                            placeholder="e.g. MBBS, MD, MS"
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="experience" class="form-label">Experience (Years)</label>
+                        <input 
+                            type="number" 
+                            id="experience" 
+                            name="experience" 
+                            class="form-input" 
+                            placeholder="e.g. 8" 
+                            min="0"
+                        >
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="fee" class="form-label">Consultation Fee (₹)</label>
+                        <input 
+                            type="number" 
+                            id="fee" 
+                            name="fee" 
+                            class="form-input" 
+                            placeholder="e.g. 500" 
+                            min="0" 
+                            step="50"
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="location" class="form-label">Clinic Location / City</label>
+                        <input 
+                            type="text" 
+                            id="location" 
+                            name="location" 
+                            class="form-input" 
+                            placeholder="e.g. Mumbai, Maharashtra"
+                        >
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="bio" class="form-label">Professional Bio</label>
+                    <textarea 
+                        id="bio" 
+                        name="bio" 
+                        class="form-textarea" 
+                        placeholder="Brief overview of clinical practice, expertise, and hospital affiliations..."
+                    ></textarea>
+                </div>
+            </div>
+
+            <button type="button" id="regBtn" onclick="handleRegister()" class="btn btn-primary w-100 mt-2">
+                Create Account
+            </button>
+        </form>
+
+        <p class="auth-link">
+            Already have an account? <a href="/login">Login</a>
+        </p>
+    </div>
+
+    <!-- Right Side Info Banner -->
+    <div class="auth-side">
+        <h2>Join MedCare</h2>
+        <p>Create an account to start booking appointments or manage your practice with intuitive digital records.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Toggle doctor specific fields based on role selection
+function toggleDoctorFields() {
+    const isDoctor = document.getElementById('role-doctor').checked;
+    const doctorFields = document.getElementById('doctorFields');
+    if (isDoctor) {
+        doctorFields.classList.remove('hidden');
+        doctorFields.classList.add('slide-down');
+    } else {
+        doctorFields.classList.add('hidden');
+        doctorFields.classList.remove('slide-down');
+    }
+}
+
+// Handle asynchronous registration
+async function handleRegister() {
+    const name = document.getElementById('name').value.trim();
+    const email = document.getElementById('reg-email').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const password = document.getElementById('reg-password').value;
+    const role = document.querySelector('input[name="role"]:checked').value;
+
+    if (!name || !email || !password) {
+        showToast('Please fill all required fields', 'error');
+        return;
+    }
+
+    if (password.length < 6) {
+        showToast('Password must be at least 6 characters long', 'error');
+        return;
+    }
+
+    const payload = {
+        name,
+        email,
+        phone,
+        password,
+        role
+    };
+
+    if (role === 'doctor') {
+        const specialty = document.getElementById('specialty').value;
+        const qualification = document.getElementById('qualification').value.trim();
+        const experience = document.getElementById('experience').value;
+        const fee = document.getElementById('fee').value;
+        const location = document.getElementById('location').value.trim();
+        const bio = document.getElementById('bio').value.trim();
+
+        if (!specialty) {
+            showToast('Please select your medical specialty', 'error');
+            return;
+        }
+
+        payload.specialty = specialty;
+        payload.qualification = qualification;
+        payload.experience = experience ? parseInt(experience, 10) : 0;
+        payload.fee = fee ? parseFloat(fee) : 0;
+        payload.location = location;
+        payload.bio = bio;
+    }
+
+    const regBtn = document.getElementById('regBtn');
+    if (regBtn) {
+        regBtn.disabled = true;
+        regBtn.textContent = 'Creating account...';
+    }
+
+    try {
+        const res = await fetch('/api/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Registration successful! Redirecting...', 'success');
+            setTimeout(() => {
+                if (data.user && data.user.role === 'admin') {
+                    window.location.href = '/admin/dashboard';
+                } else if (data.user && data.user.role === 'doctor') {
+                    window.location.href = '/doctor/dashboard';
+                } else {
+                    window.location.href = '/patient/dashboard';
+                }
+            }, 600);
+        } else {
+            showToast(data.error || 'Registration failed', 'error');
+            if (regBtn) {
+                regBtn.disabled = false;
+                regBtn.textContent = 'Create Account';
+            }
+        }
+    } catch (e) {
+        showToast('Something went wrong. Please check your connection.', 'error');
+        if (regBtn) {
+            regBtn.disabled = false;
+            regBtn.textContent = 'Create Account';
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+{% block title %}Manage Schedule - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+const toast = (msg, type = 'info') => {
+    if (typeof showToast === 'function') {
+        showToast(msg, type);
+    } else {
+        console.log(`[Toast ${type}]: ${msg}`);
+    }
+};
+
+const allDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const timeSlots = [
+    '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM',
+    '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
+    '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM',
+    '4:00 PM', '4:30 PM', '5:00 PM'
+];
+
+function DoctorSchedule() {
+    const [availableDays, setAvailableDays] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [savedMsg, setSavedMsg] = useState('');
+
+    useEffect(() => {
+        const fetchSchedule = async () => {
+            try {
+                const res = await fetch('/api/doctor/schedule');
+                if (!res.ok) {
+                    throw new Error(`Failed to load schedule (${res.status})`);
+                }
+                const data = await res.json();
+                let days = [];
+                if (data && typeof data.available_days === 'string') {
+                    days = data.available_days.trim()
+                        ? data.available_days.split(',').map((d) => d.trim()).filter(Boolean)
+                        : [];
+                } else if (data && Array.isArray(data.available_days)) {
+                    days = data.available_days;
+                } else if (data && data.schedule && typeof data.schedule.available_days === 'string') {
+                    days = data.schedule.available_days.split(',').map((d) => d.trim()).filter(Boolean);
+                }
+                setAvailableDays(days);
+            } catch (err) {
+                console.error('Schedule fetch error:', err);
+                toast(err.message || 'Error fetching schedule', 'error');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchSchedule();
+    }, []);
+
+    const toggleDay = (day) => {
+        setSavedMsg('');
+        if (availableDays.includes(day)) {
+            setAvailableDays(availableDays.filter((d) => d !== day));
+        } else {
+            setAvailableDays([...availableDays, day]);
+        }
+    };
+
+    const handleSave = async () => {
+        setSaving(true);
+        setSavedMsg('');
+        try {
+            const res = await fetch('/api/doctor/schedule', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ available_days: availableDays.join(',') })
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(result.error || result.message || 'Failed to update schedule');
+            }
+            setSavedMsg('Schedule saved successfully!');
+            toast('Schedule updated successfully!', 'success');
+        } catch (err) {
+            console.error('Save schedule error:', err);
+            toast(err.message || 'Error saving schedule', 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="loading-spinner text-center" style={{ padding: '4rem 1rem' }}>
+                <div className="spinner"></div>
+                <p className="mt-1 text-secondary">Loading consultation schedule...</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="doctor-schedule-view fade-in">
+            {/* Page Header */}
+            <div className="page-header flex flex-between" style={{ alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+                <div>
+                    <h1 className="page-title">Manage Schedule</h1>
+                    <p className="text-secondary" style={{ margin: '0.25rem 0 0' }}>
+                        Set your weekly available consultation days and review active time slots.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleSave}
+                    disabled={saving}
+                >
+                    {saving ? 'Saving...' : '💾 Save Schedule'}
+                </button>
+            </div>
+
+            {/* Saved Notification */}
+            {savedMsg && (
+                <div className="alert alert-success mb-2 fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span>✓</span>
+                    <span>{savedMsg}</span>
+                </div>
+            )}
+
+            {/* Weekly Availability Card */}
+            <div className="card mb-2">
+                <div className="card-header flex flex-between" style={{ alignItems: 'center' }}>
+                    <h3 style={{ margin: 0 }}>Weekly Availability</h3>
+                    <span className="badge badge-confirmed">
+                        {availableDays.length} Working Day{availableDays.length === 1 ? '' : 's'} Active
+                    </span>
+                </div>
+                <div className="card-body">
+                    <p className="text-secondary mb-2" style={{ margin: '0 0 1.25rem' }}>
+                        Click on days to toggle your availability. Active days allow patients to book appointment slots online.
+                    </p>
+                    <div className="grid-3" style={{ gap: '1rem' }}>
+                        {allDays.map((day) => {
+                            const isActive = availableDays.includes(day);
+                            return (
+                                <div
+                                    key={day}
+                                    onClick={() => toggleDay(day)}
+                                    className={`card text-center date-card ${isActive ? 'selected' : ''}`}
+                                    style={{
+                                        cursor: 'pointer',
+                                        padding: '1.5rem 1rem',
+                                        transition: 'all 0.25s ease',
+                                        borderColor: isActive ? 'var(--accent-teal, #0d9488)' : 'var(--border-color, #334155)',
+                                        backgroundColor: isActive ? 'rgba(13, 148, 136, 0.12)' : 'var(--bg-secondary, #1e293b)',
+                                        opacity: isActive ? 1 : 0.5,
+                                        userSelect: 'none',
+                                        transform: isActive ? 'translateY(-2px)' : 'none',
+                                        boxShadow: isActive ? '0 4px 12px rgba(13, 148, 136, 0.18)' : 'none'
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            fontSize: '1.6rem',
+                                            fontWeight: 700,
+                                            color: isActive ? 'var(--accent-teal, #14b8a6)' : 'var(--text-secondary, #94a3b8)'
+                                        }}
+                                    >
+                                        {day}
+                                    </div>
+                                    <div className="mt-1" style={{ fontSize: '1rem', fontWeight: 600 }}>
+                                        {isActive ? (
+                                            <span style={{ color: 'var(--accent-teal, #14b8a6)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                ✓ Active
+                                            </span>
+                                        ) : (
+                                            <span style={{ color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                ✕ Off Duty
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            {/* Time Slots Card */}
+            <div className="card mb-2">
+                <div className="card-header">
+                    <h3 style={{ margin: 0 }}>Consultation Time Slots</h3>
+                </div>
+                <div className="card-body">
+                    <p className="text-secondary mb-2" style={{ margin: '0 0 1.25rem' }}>
+                        The following standard 30-minute consultation slots will be made available for online booking on all your active days:
+                    </p>
+                    <div className="time-slots-grid">
+                        {timeSlots.map((slot, idx) => (
+                            <div key={idx} className="time-slot selected">
+                                {slot}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            {/* Note Card */}
+            <div className="card mb-2">
+                <div className="card-body flex" style={{ gap: '1.25rem', alignItems: 'center' }}>
+                    <div style={{ fontSize: '2.4rem', flexShrink: 0 }}>ℹ️</div>
+                    <div>
+                        <h4 style={{ margin: '0 0 0.35rem 0', color: 'var(--text-heading, #e2e8f0)', fontSize: '1.1rem' }}>
+                            Schedule Booking Policy
+                        </h4>
+                        <p className="text-secondary" style={{ margin: 0, fontSize: '0.95rem', lineHeight: 1.6 }}>
+                            Patients can book any open slot on your marked active days. Appointments are scheduled for 30 minutes between 9:00 AM and 5:00 PM, with a reserved midday break from 1:00 PM to 2:00 PM.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<DoctorSchedule />);
+{% endraw %}
+</script>
+{% endblock %}

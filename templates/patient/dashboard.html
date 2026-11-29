@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard - MedCare{% endblock %}
+{% block content %}
+<div class="container">
+    <div id="react-root"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="text/babel">
+{% raw %}
+const { useState, useEffect } = React;
+
+function PatientDashboard() {
+    const [appointments, setAppointments] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        fetch('/api/my-appointments')
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error('Failed to load appointments');
+                }
+                return res.json();
+            })
+            .then(data => {
+                setAppointments(Array.isArray(data) ? data : []);
+                setLoading(false);
+            })
+            .catch(err => {
+                console.error('Error fetching appointments:', err);
+                if (typeof showToast === 'function') {
+                    showToast('Could not load appointments', 'error');
+                }
+                setLoading(false);
+            });
+    }, []);
+
+    const total = appointments.length;
+    const upcoming = appointments.filter(a => a.status === 'pending' || a.status === 'confirmed');
+    const completed = appointments.filter(a => a.status === 'completed');
+    const cancelled = appointments.filter(a => a.status === 'cancelled');
+
+    const userName = (window.__USER__ && window.__USER__.name) ? window.__USER__.name : 'Patient';
+
+    const safeFormatDate = (dateStr) => {
+        if (!dateStr) return '';
+        return typeof formatDate === 'function' ? formatDate(dateStr) : dateStr;
+    };
+
+    if (loading) {
+        return (
+            <div className="fade-in">
+                <div className="page-header">
+                    <h1 className="page-title">Dashboard</h1>
+                </div>
+                <div className="loading-spinner">
+                    <div className="spinner"></div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="fade-in">
+            <div className="page-header">
+                <h1 className="page-title">Dashboard</h1>
+            </div>
+
+            {/* Welcome Card */}
+            <div className="card mb-2">
+                <div className="card-body">
+                    <h2 style={{ margin: '0 0 0.5rem 0', fontSize: '1.4rem', fontWeight: 600 }}>
+                        Welcome back, {userName}!
+                    </h2>
+                    <p style={{ margin: 0, color: '#4b5563' }}>
+                        Manage your appointments and health records.
+                    </p>
+                </div>
+            </div>
+
+            {/* Stats Grid */}
+            <div className="stats-grid mb-2">
+                <div className="stat-card">
+                    <div className="stat-icon">📋</div>
+                    <div className="stat-number">{total}</div>
+                    <div className="stat-label">Total</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">⏰</div>
+                    <div className="stat-number">{upcoming.length}</div>
+                    <div className="stat-label">Upcoming</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">✅</div>
+                    <div className="stat-number">{completed.length}</div>
+                    <div className="stat-label">Completed</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-icon">❌</div>
+                    <div className="stat-number">{cancelled.length}</div>
+                    <div className="stat-label">Cancelled</div>
+                </div>
+            </div>
+
+            {/* Upcoming Appointments */}
+            <div className="card mb-2">
+                <div className="card-header flex flex-between flex-center">
+                    <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 600 }}>Upcoming Appointments</h2>
+                    <button
+                        className="btn btn-outline btn-sm"
+                        onClick={() => { window.location.href = '/patient/appointments'; }}
+                    >
+                        View All
+                    </button>
+                </div>
+                <div className="card-body">
+                    {upcoming.length === 0 ? (
+                        <div className="empty-state">No upcoming appointments</div>
+                    ) : (
+                        <div>
+                            {upcoming.slice(0, 3).map((apt, index) => {
+                                const doctorName = apt.doctor_name || (apt.doctor && apt.doctor.name) || 'Doctor';
+                                const specialty = apt.doctor_specialty || (apt.doctor && apt.doctor.specialty) || 'General';
+                                const dateFormatted = safeFormatDate(apt.date);
+                                const time = apt.time_slot || apt.time || 'Scheduled';
+
+                                return (
+                                    <div key={apt.id || index} className="appointment-card mb-1">
+                                        <div className="appointment-header flex flex-between flex-center">
+                                            <div>
+                                                <strong style={{ fontSize: '1.05rem' }}>{doctorName}</strong>
+                                            </div>
+                                            <span className={`badge badge-${apt.status}`}>
+                                                {apt.status ? apt.status.charAt(0).toUpperCase() + apt.status.slice(1) : 'Pending'}
+                                            </span>
+                                        </div>
+                                        <div className="appointment-details mt-1">
+                                            <p style={{ margin: '0.25rem 0' }}>
+                                                <strong>Specialty:</strong> {specialty}
+                                            </p>
+                                            <p style={{ margin: '0.25rem 0' }}>
+                                                <strong>Date:</strong> {dateFormatted} &nbsp;|&nbsp; <strong>Time:</strong> {time}
+                                            </p>
+                                            {apt.reason && (
+                                                <p style={{ margin: '0.25rem 0' }}>
+                                                    <strong>Reason:</strong> {apt.reason}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Quick Actions */}
+            <div className="card mb-2">
+                <div className="card-header">
+                    <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 600 }}>Quick Actions</h2>
+                </div>
+                <div className="card-body">
+                    <div className="flex" style={{ gap: '1rem', flexWrap: 'wrap' }}>
+                        <button
+                            className="btn btn-primary"
+                            onClick={() => { window.location.href = '/patient/find-doctors'; }}
+                        >
+                            🔍 Find Doctors
+                        </button>
+                        <button
+                            className="btn btn-secondary"
+                            onClick={() => { window.location.href = '/patient/appointments'; }}
+                        >
+                            📅 All Appointments
+                        </button>
+                        <button
+                            className="btn btn-outline"
+                            onClick={() => { window.location.href = '/patient/medical-history'; }}
+                        >
+                            📜 Medical History
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('react-root'));
+root.render(<PatientDashboard />);
+{% endraw %}
+</script>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}MedCare - Book Doctor Appointments Online{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<header class="hero-section">
+    <div class="container">
+        <h1 class="hero-title">Book Your Doctor Appointment Online</h1>
+        <p class="hero-subtitle">Find the right doctor, book an appointment, and get the care you need — all from the comfort of your home.</p>
+        <div class="hero-actions">
+            <a href="/patient/find-doctors" class="btn btn-primary btn-lg">🔍 Find Doctors</a>
+            <a href="/register" class="btn btn-outline btn-lg">Get Started</a>
+        </div>
+    </div>
+</header>
+
+<!-- Counter Statistics Section -->
+<section class="counter-section" aria-label="Platform Statistics">
+    <div class="container">
+        <div class="counter-grid">
+            <div class="counter-item">
+                <div class="counter-number">50+</div>
+                <div class="counter-label">Verified Doctors</div>
+            </div>
+            <div class="counter-item">
+                <div class="counter-number">1000+</div>
+                <div class="counter-label">Appointments Booked</div>
+            </div>
+            <div class="counter-item">
+                <div class="counter-number">10+</div>
+                <div class="counter-label">Specialties Available</div>
+            </div>
+            <div class="counter-item">
+                <div class="counter-number">4.5★</div>
+                <div class="counter-label">Average Patient Rating</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Specialties Section -->
+<section class="specialties-section" aria-labelledby="specialties-heading">
+    <div class="container">
+        <h2 id="specialties-heading" class="section-title">Our Specialties</h2>
+        <p class="section-subtitle">Consult with expert specialists across all major clinical disciplines</p>
+        <div class="specialties-grid">
+            <a href="/patient/find-doctors?specialty=Cardiology" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="Cardiology">❤️</span>
+                <div class="specialty-name">Cardiology</div>
+            </a>
+            <a href="/patient/find-doctors?specialty=Dermatology" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="Dermatology">🧴</span>
+                <div class="specialty-name">Dermatology</div>
+            </a>
+            <a href="/patient/find-doctors?specialty=Orthopedics" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="Orthopedics">🦴</span>
+                <div class="specialty-name">Orthopedics</div>
+            </a>
+            <a href="/patient/find-doctors?specialty=Neurology" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="Neurology">🧠</span>
+                <div class="specialty-name">Neurology</div>
+            </a>
+            <a href="/patient/find-doctors?specialty=Pediatrics" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="Pediatrics">👶</span>
+                <div class="specialty-name">Pediatrics</div>
+            </a>
+            <a href="/patient/find-doctors?specialty=General+Medicine" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="General Medicine">🩺</span>
+                <div class="specialty-name">General Medicine</div>
+            </a>
+            <a href="/patient/find-doctors?specialty=ENT" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="ENT">👂</span>
+                <div class="specialty-name">ENT</div>
+            </a>
+            <a href="/patient/find-doctors?specialty=Ophthalmology" class="specialty-card">
+                <span class="specialty-icon" role="img" aria-label="Ophthalmology">👁️</span>
+                <div class="specialty-name">Ophthalmology</div>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works Section -->
+<section class="steps-section" aria-labelledby="how-it-works-heading">
+    <div class="container">
+        <h2 id="how-it-works-heading" class="section-title">How It Works</h2>
+        <p class="section-subtitle">Booking an appointment on MedCare is quick, transparent, and seamless</p>
+        <div class="steps-grid">
+            <article class="step-card">
+                <div class="step-number">1</div>
+                <h3 class="step-title">🔍 Find a Doctor</h3>
+                <p class="step-desc">Browse our directory and find certified specialists filtered by specialty, location, and rating.</p>
+            </article>
+            <article class="step-card">
+                <div class="step-number">2</div>
+                <h3 class="step-title">📅 Book a Slot</h3>
+                <p class="step-desc">Choose a convenient date and an available consultation time slot that fits your busy routine.</p>
+            </article>
+            <article class="step-card">
+                <div class="step-number">3</div>
+                <h3 class="step-title">✅ Get Consultation</h3>
+                <p class="step-desc">Visit the clinic or consult with the doctor, receive your digital prescription and follow-up care.</p>
+            </article>
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="features-section" aria-labelledby="features-heading">
+    <div class="container">
+        <h2 id="features-heading" class="section-title">Why Choose MedCare</h2>
+        <p class="section-subtitle">Designed to streamline modern healthcare scheduling with maximum reliability</p>
+        <div class="features-grid">
+            <article class="feature-card">
+                <div class="feature-icon" role="img" aria-label="Easy Booking">📋</div>
+                <h3 class="feature-title">Easy Booking</h3>
+                <p class="feature-desc">Simple, transparent, and fast appointment scheduling with instant confirmation and alerts.</p>
+            </article>
+            <article class="feature-card">
+                <div class="feature-icon" role="img" aria-label="Secure Records">🔒</div>
+                <h3 class="feature-title">Secure Records</h3>
+                <p class="feature-desc">Your medical data, appointments, and prescriptions are strictly protected, safe, and private.</p>
+            </article>
+            <article class="feature-card">
+                <div class="feature-icon" role="img" aria-label="Top Doctors">⭐</div>
+                <h3 class="feature-title">Top Doctors</h3>
+                <p class="feature-desc">Connect with verified, accredited, and highly rated clinical specialists across disciplines.</p>
+            </article>
+        </div>
+    </div>
+</section>
+{% endblock %}

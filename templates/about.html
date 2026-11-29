@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}About - MedCare{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top: 20px; padding-bottom: 60px;">
+    <!-- Page Header -->
+    <header class="page-header">
+        <div>
+            <h1 class="page-title">About MedCare</h1>
+            <p class="page-subtitle">A modern, reliable doctor appointment scheduling and health management platform</p>
+        </div>
+    </header>
+
+    <div style="display: flex; flex-direction: column; gap: 24px; max-width: 900px; margin: 0 auto;">
+        <!-- Platform Description Card -->
+        <article class="card">
+            <div class="card-header">
+                <h2>🏥 The MedCare Platform</h2>
+            </div>
+            <div class="card-body">
+                <p>
+                    MedCare is an end-to-end healthcare coordination platform designed to bridge the gap between patients and medical professionals. In an era where healthcare accessibility and efficiency are paramount, MedCare eliminates tedious phone calls, long waiting queues, and fragmented medical records.
+                </p>
+                <p>
+                    With real-time slot scheduling, automated appointment confirmations, integrated clinical notes, and multi-specialty discovery, MedCare empowers patients to take charge of their health while enabling doctors to streamline their daily practices.
+                </p>
+            </div>
+        </article>
+
+        <!-- Our Mission Card -->
+        <article class="card">
+            <div class="card-header">
+                <h2>🎯 Our Mission</h2>
+            </div>
+            <div class="card-body">
+                <p>
+                    Our mission is to make quality healthcare accessible, transparent, and seamless for everyone. By combining an intuitive, low-brightness dark user interface with secure, resilient data management, MedCare ensures that finding the right doctor and managing clinical visits is stress-free and reliable.
+                </p>
+                <p>
+                    We believe in patient-centric technology: clear pricing, verified reviews, authenticated doctor credentials, and direct access to medical timelines whenever and wherever they are needed.
+                </p>
+            </div>
+        </article>
+
+        <!-- Features Section with HTML5 details/summary -->
+        <section aria-labelledby="platform-features-heading">
+            <h2 id="platform-features-heading" class="section-title" style="text-align: left; margin-bottom: 16px;">
+                Platform Capabilities & Features
+            </h2>
+            <p style="color: var(--text-secondary); margin-bottom: 20px;">
+                Explore the key architectural capabilities integrated into MedCare:
+            </p>
+
+            <details class="accordion-item" open>
+                <summary>📅 Online Appointment Booking</summary>
+                <div class="accordion-body">
+                    Browse real-time doctor availability calendars, choose specific time slots, and receive instantaneous booking confirmations without double-booking conflicts. Patients can view status updates across Pending, Confirmed, Completed, and Cancelled states.
+                </div>
+            </details>
+
+            <details class="accordion-item">
+                <summary>💊 Digital Prescriptions</summary>
+                <div class="accordion-body">
+                    Doctors can issue digital prescriptions during or after consultations, outlining prescribed medicines, dosage schedules, duration, and clinical notes. Prescriptions are permanently attached to the patient's record for instant download or review.
+                </div>
+            </details>
+
+            <details class="accordion-item">
+                <summary>📋 Medical History & Records</summary>
+                <div class="accordion-body">
+                    Keep a structured, chronological timeline of all consultations, diagnostic notes, diagnoses, and past appointments in one unified, confidential digital health record.
+                </div>
+            </details>
+
+            <details class="accordion-item">
+                <summary>⭐ Doctor Ratings & Reviews</summary>
+                <div class="accordion-body">
+                    Transparent feedback system allowing verified patients who have completed appointments to submit star ratings and detailed reviews, fostering trust and clinical accountability across the platform.
+                </div>
+            </details>
+
+            <details class="accordion-item">
+                <summary>🩺 Multi-Specialty Support</summary>
+                <div class="accordion-body">
+                    Comprehensive coverage across 8 specialized clinical departments including Cardiology, Dermatology, Orthopedics, Neurology, Pediatrics, General Medicine, ENT, and Ophthalmology.
+                </div>
+            </details>
+        </section>
+
+        <!-- Technology Stack Card -->
+        <article class="card">
+            <div class="card-header">
+                <h2>💻 Technology Stack</h2>
+            </div>
+            <div class="card-body">
+                <p>MedCare is built with modern, efficient, and robust web engineering standards:</p>
+                <ul style="color: var(--text-secondary); line-height: 2; margin-left: 20px;">
+                    <li><strong style="color: var(--text-heading);">Backend:</strong> Python / Flask REST API architecture with role-based session control</li>
+                    <li><strong style="color: var(--text-heading);">Frontend:</strong> Semantic HTML5, Vanilla CSS3 Custom Property design system, React 18 & Babel for reactive components</li>
+                    <li><strong style="color: var(--text-heading);">Database:</strong> SQLite relational schema with foreign key integrity and indexing</li>
+                    <li><strong style="color: var(--text-heading);">Design & Aesthetics:</strong> High-contrast, dim/muted dark theme optimized for clinical readability and reduced eye strain</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <span class="badge badge-pending">College Project Submission</span>
+                <span style="font-size: 0.85rem; color: var(--text-secondary);">Academic Year 2024–2025</span>
+            </div>
+        </article>
+
+        <!-- Academic Submission Note -->
+        <aside class="alert alert-info">
+            <span>ℹ️ <strong>College Project Note:</strong> MedCare is developed as an academic project demonstration showcasing full-stack healthcare informatics, database design, and modern responsive UI engineering.</span>
+        </aside>
+    </div>
+</div>
+{% endblock %}
